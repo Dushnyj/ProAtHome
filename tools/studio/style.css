@@ -146,7 +146,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:12px}
 .preview{grid-area:preview;overflow:hidden}
 .indicator{grid-area:indicator;container-type:inline-size}
 .digits{grid-area:digits}
-.finish{grid-area:finish}
+.finish{grid-area:finish;container-type:inline-size}
 .columns h2{font-size:15px;letter-spacing:-.01em}
 .preview-head{justify-content:space-between;padding:0 12px;min-height:39px}
 .label{font-size:12px;color:var(--soft);border:1px solid var(--input);border-radius:4px;padding:2px 8px}
@@ -455,8 +455,15 @@ dialog.confirm-first{width:min(410px,94vw);padding:16px}
   .indicator [role=radiogroup] label{font-size:11px;gap:4px}
   .indicator .variant>.icon{width:11px;height:11px;top:2px;right:2px}
 }
+/* Keep all five choices legible with wider fallback fonts. */
+@container (max-width:330px){
+  :is(.indicator,.finish) .variants{
+    grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px
+  }
+  :is(.indicator,.finish) .variant{grid-column:span 2;padding-inline:0}
+  :is(.indicator,.finish) .variant:nth-child(4){grid-column:2 / span 2}
+}
 @container (max-width:305px){
-  .indicator .variants label{font-size:10px}
   .indicator .direction label{gap:2px}
   .indicator .direction .icon{width:13px}
 }

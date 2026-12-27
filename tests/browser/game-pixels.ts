@@ -99,6 +99,16 @@ try {
     if (mod === 'theme') await q('[data-stage=scale]').selectOption('1')
     if (mod === 'skillIcons') await q('.si-tile img[src]').first().waitFor()
     await check(mod)
+    if (mod === 'cooldown') {
+      // Fallback fonts differ between Chromium on Linux and Edge on Windows.
+      // Exercise wider labels even when the host happens to have narrow metrics.
+      await page.setViewportSize({width:320,height:640})
+      const style = await page.addStyleTag({content:'.variants label{letter-spacing:1px}'})
+      const overflow = await q('.variants, .variants .variant').evaluateAll(nodes =>
+        nodes.filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.textContent?.trim()))
+      await style.evaluate(el=>el.parentNode?.removeChild(el))
+      assert.deepEqual(overflow, [], 'Cooldown choices must fit with wider labels')
+    }
     if (mod === 'targets') {
       await q('[data-scale="2"]').click()
       await check(mod)
