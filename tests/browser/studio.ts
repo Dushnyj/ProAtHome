@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { resetMod } from './reset-mod.ts'
 import { mkdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -364,10 +365,7 @@ try {
     await choose('finish', 'flash')
     await choose('style', 'none')
     await choose('numbers', 'remaining')
-    await q('[data-action=reset]').click()
-    await confirm()
-    // The enabled switch stays checked throughout the asynchronous dialog close.
-    await q('[data-action=reset]:disabled').waitFor()
+    await resetMod(page)
     assert(await q('#enabled').isChecked())
     await standardChoices()
     await q('[data-action=undo-edit]').click()

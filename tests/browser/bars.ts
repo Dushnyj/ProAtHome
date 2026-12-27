@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { resetMod } from './reset-mod.ts'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -132,9 +133,7 @@ try {
     await hp().locator('button[data-reset-bar]').click()
     assert.equal(await player(), original)
     assert.equal(await field('color', 'party').inputValue(), '#eda930')
-    await q('[data-action=reset]').click()
-    await confirm()
-    await q('[data-action=reset]:disabled').waitFor()
+    await resetMod(page)
     assert(await q('#enabled').isChecked())
     await ready()
     assert(await link.isChecked())

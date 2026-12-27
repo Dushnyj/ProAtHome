@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { resetMod } from './reset-mod.ts'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -102,8 +103,7 @@ try {
     await enabled.check()
     assert.equal(await play.getAttribute('aria-pressed'), 'false', 'Keep the animation paused on enable')
     assert.equal(await image(), candidate, 'The same design is previewed before and after enabling')
-    await q('[data-action=reset]').click()
-    await confirm()
+    await resetMod(page)
     await q('input[name=marker-preset][value=standard]:checked').waitFor({ state: 'attached' })
     assert(await enabled.isChecked(), 'Reset must preserve the main switch')
     assert.equal(await image(), stock, 'Reset must restore the built-in reference, not the last edited style')

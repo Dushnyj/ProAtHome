@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { resetMod } from './reset-mod.ts'
 import { mkdir } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
@@ -179,8 +180,7 @@ try {
   await q('[data-action=undo-edit]').click()
   await count(4)
   assert(await q('#enabled').isChecked())
-  await q('[data-action=reset]').click()
-  await q('dialog[open] [value=ok]').click()
+  await resetMod(page)
   await count(0)
   assert(!await q('#enabled').isChecked())
   // Compare the actual 25px effect from the editor with the overview HUD,

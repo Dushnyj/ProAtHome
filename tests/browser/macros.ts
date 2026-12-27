@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { resetMod } from './reset-mod.ts'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { mkdir, mkdtemp, readFile, rmdir, unlink } from 'node:fs/promises'
@@ -249,9 +250,7 @@ try {
   await page.keyboard.press('Control+z')
   assert.equal(await read(3),framed)
   await enabled.check()
-  await q('[data-action=reset]').click()
-  await q('dialog[open] [value=ok]').click()
-  await q('[data-action=reset]:disabled').waitFor()
+  await resetMod(page)
   assert.ok(await enabled.isChecked())
   assert.equal(await q('.mc-saved').count(),0)
   await undo.click()
@@ -289,9 +288,7 @@ try {
     // Re-open our three edits as someone else's baseline. A stock series
     // must now restore exactly those slots instead of skipping all or
     // creating explicit overrides for all 114.
-    await q('[data-action=reset]').click()
-    await q('dialog[open] [value=ok]').click()
-    await q('[data-action=reset]:disabled').waitFor()
+    await resetMod(page)
     await mkdir('test-results',{recursive:true})
     const folder = await mkdtemp(resolve('test-results','macro-baseline-'))
     const baseline = resolve(folder,'patch.utx')
