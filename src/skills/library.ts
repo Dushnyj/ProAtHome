@@ -1,4 +1,4 @@
-import { fold } from '../catalog/links.ts'
+import { fold } from '../texture-links.ts'
 import { label } from './anchors.ts'
 import type { ClientSkill } from './client.ts'
 import type { SkillDatabase } from './database.ts'

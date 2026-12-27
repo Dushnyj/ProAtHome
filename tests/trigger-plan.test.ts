@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { skillDatabase, type ClientSkill } from '../src/skills/index.ts'
 import { planTriggers, type TriggerTarget } from '../src/triggers/plan.ts'
 import { writeSkillGroup, type DatTriggerChange } from '../src/skills/skillgrp.ts'
-import { writeSkillIcons, type DatIconChange } from '../src/skill-icons/dat.ts'
 
 const db = skillDatabase('scryde-x-2027')
 const wind: ClientSkill = { id:1204, level:1, nameEn:'Wind Walk', nameRu:'', icon:'icon.skill1204',
@@ -53,5 +52,5 @@ test('the only trigger transition is a supported original type to numeric 4; no 
     {field:'is_debuff'},{field:'icon'},{field:'operate_type'}])
     await assert.rejects(writeSkillGroup(bytes,[{...c,...invalid} as DatTriggerChange]),/Invalid/)
   await assert.rejects(writeSkillGroup(bytes,[c,c]),/Duplicate/)
-  await assert.rejects(writeSkillIcons(bytes,[c as unknown as DatIconChange]),/Invalid/)
+  await assert.rejects(writeSkillGroup(bytes,[{...c,field:'icon_panel'} as unknown as DatTriggerChange]),/Invalid/)
 })

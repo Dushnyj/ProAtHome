@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { referenceIndex } from '../src/catalog/links.ts'
+import { referenceIndex } from '../src/texture-links.ts'
 
 const texture = (path: string, issue?: string) => ({ path, issue })
 const icon = { name: 'Icon.utx', path: 'SysTextures/Icon.utx', textures: [

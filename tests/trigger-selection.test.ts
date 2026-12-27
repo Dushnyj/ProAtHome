@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { TriggerCard } from '../tools/studio/icon-catalogue.ts'
-import { addTriggers, filterTriggers, initialFilter, rangeFor, rankSet, selectionRange } from '../tools/studio/trigger-selection.ts'
+import type { TriggerCard } from '../src/studio/icon-catalogue.ts'
+import { addTriggers, filterTriggers, initialFilter, rangeFor, rankSet, selectionRange } from '../src/studio/trigger-selection.ts'
 
 function card(id:number,nameEn:string,classes:string[],levels:number[],patch:Partial<TriggerCard>={}):TriggerCard {
   return { id,nameEn,nameRu:'',classes,category:'buff',card:null,categories:['BUFF'],casts:['magic'],

@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { current, editSkillIcons, exportSet, fresh, importSet } from '../src/sets/index.ts'
 import { parseSkillIcons, skillIconDefaults, skillIconLimits } from '../src/skill-icons/settings.ts'
-import { batchGroups, commitBatch, type BatchGroup } from '../tools/studio/icon-batch.ts'
-import type { IconCard, IconRank } from '../tools/studio/icon-catalogue.ts'
-import { replacements } from '../tools/studio/icon-choices.ts'
-import { plainDesign } from '../tools/studio/icon-raster.ts'
+import { batchGroups, commitBatch, type BatchGroup } from '../src/studio/icon-batch.ts'
+import type { IconCard, IconRank } from '../src/studio/icon-catalogue.ts'
+import { replacements } from '../src/studio/icon-choices.ts'
+import { plainDesign } from '../src/studio/icon-raster.ts'
 
 const image = (n:number, side = 32) => Buffer.alloc(side*side*4,n).toString('base64')
 const art = [0,1,2,3].map(n => Buffer.alloc(32*32*4,n)).concat(Buffer.alloc(64*64*4,4))

@@ -9,7 +9,7 @@ import {
   parseSnapshot, recover, restore, snapshot,
 } from '../src/sets/index.ts'
 import { readLibraryRow } from '../src/sets/store.ts'
-import { plainDesign } from '../tools/studio/icon-raster.ts'
+import { plainDesign } from '../src/studio/icon-raster.ts'
 
 const image = Buffer.alloc(4096, 73).toString('base64')
 const design = { ...plainDesign(Buffer.alloc(4096, 255).toString('base64')), text: 'А', frame: 'line' } as const

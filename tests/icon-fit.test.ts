@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { errorText } from '../src/messages.ts'
 import { fitIcon } from '../src/targets/fit.ts'
-import { importIcon } from '../tools/studio/icon-import.ts'
+import { importIcon } from '../src/studio/icon-import.ts'
 
 const pixel = (data: Uint8Array, x: number, y: number) => [...data.slice(4 * (y * 32 + x), 4 * (y * 32 + x + 1))]
 

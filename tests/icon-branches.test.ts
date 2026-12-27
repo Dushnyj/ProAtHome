@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { inBranch, raceKey, trees, visibleTrees } from '../tools/studio/icon-branches.ts'
-import { graph, jobName, jobs } from '../tools/studio/icon-labels.ts'
+import { inBranch, raceKey, trees, visibleTrees } from '../src/studio/icon-branches.ts'
+import { graph, jobName, jobs } from '../src/studio/icon-labels.ts'
 
 test('the class picker represents every complete route, including both Kamael paths', () => {
   const paths = trees.flatMap(({root,branches}) => branches.flatMap(({first,pairs}) =>

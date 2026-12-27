@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { origin, viewport } from '../tools/studio/scene-layout.ts'
-import { autoShotLayout, radarButtons, radarView, shortcutLayout, status } from '../tools/studio/game-geometry.ts'
+import { origin, viewport } from '../src/studio/scene-layout.ts'
+import { autoShotLayout, radarButtons, radarView, shortcutLayout, status } from '../src/studio/game-geometry.ts'
 
 test('Overview uses the full client without its title bar; only the presentation is scaled', () => {
   for (const [w, h] of [[307, 161], [935, 647], [1920, 1080]] as const) {

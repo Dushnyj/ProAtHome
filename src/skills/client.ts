@@ -1,5 +1,5 @@
 import { createWorkspace, type Cells, type Value } from 'datelier/sdk'
-import { fold } from '../catalog/links.ts'
+import { fold } from '../texture-links.ts'
 
 /** One physical ID/rank, never an inferred class assignment. */
 export interface ClientSkill {

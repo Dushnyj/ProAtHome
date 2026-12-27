@@ -93,7 +93,7 @@ add('vitality', 'controls', 'glyph', 'DetailStatusWnd', ['abilityIcon_A', 'abili
 add('vitality', 'controls', 'filigree', 'DetailStatusWnd', ['abilityIcon_ani'], series(10, 2).slice(1))
 
 // Macro slot portraits, live quantities and trade status pictures are
-// content, not chrome. They are sourced separately by extract-scene-content.
+// content, not chrome. Keep them separate from the theme textures.
 add('chat', 'controls', 'menu', 'MacroWnd', ['macro_edit'], ['', '_drag'])
 add('vitality', 'controls', 'glyph', 'MacroWnd', ['prevnext'], buttons)
 add('bars', 'controls', 'menu', 'Icon', ['Icon_DF_Recipe'], buttons)

@@ -5,7 +5,7 @@ import { materials, stockPixels } from '../src/theme/materials.ts'
 import { requiredMaterials } from '../src/theme/catalog.ts'
 import { previewMaterial } from '../src/theme/index.ts'
 import { themeDefaults, themePresets } from '../src/theme/settings.ts'
-import { extraMode } from '../tools/studio/scene-extra-panels.ts'
+import { extraMode } from '../src/studio/scene-extra-panels.ts'
 import content from '../assets/theme/scene-content.json' with { type: 'json' }
 
 test('The offline renderer cannot hide a themed part behind a stock image', () => {

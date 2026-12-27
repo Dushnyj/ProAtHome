@@ -1,5 +1,5 @@
 import type { Pixels } from 'utx-engine'
-import type { SkillIconSet } from './build.ts'
+import type { SkillIconSet } from '../skill-set/build.ts'
 import { parseIconDesign, sameIconDesign, type IconDesign } from './design.ts'
 import { failure } from '../messages.ts'
 import catalog from '../../assets/skills/talents.json' with { type: 'json' }

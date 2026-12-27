@@ -17,8 +17,8 @@ export const palettes: Record<MarkerPreset, Ink> = {
 const { max, min, hypot, exp } = Math
 const sat = (v: number) => min(1, max(0, v))
 
-// Native masks are supersampled offline in tools/bake-marker.ts. Downsample
-// by area for a small in-editor proof; never rescale that proof for writing.
+// Downsample the full-resolution masks by area for the preview. Never
+// rescale that preview for writing.
 function plate(src: string, side: number) {
   const values = unzlibSync(Uint8Array.from(atob(src), c => c.charCodeAt(0)))
   const scale = Math.sqrt(values.length) / side

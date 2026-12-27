@@ -1,5 +1,5 @@
 import { openUtx, type PaletteLink, type TextureInfo, type UtxPackage } from 'utx-engine'
-import { fold, parseReference, referenceIndex, type Resolution } from '../catalog/links.ts'
+import { fold, parseReference, referenceIndex, type Resolution } from '../texture-links.ts'
 import type { ClientSkill } from './client.ts'
 
 export interface TalentIconUse {
@@ -73,7 +73,6 @@ function packages(files: ReadonlyMap<string, Uint8Array>) {
     }
   }
 
-  const talents: IconTexture[] = []
   const sources = [...groups].flatMap(([name, paths]) => paths.map(file => {
     const textures = (snapshots.get(file)?.textures ?? []).map((info): IconTexture => {
       const row = { path: info.path, info, file }
@@ -83,10 +82,9 @@ function packages(files: ReadonlyMap<string, Uint8Array>) {
       }
       return row
     })
-    if (name === 'scrydeicon.utx') talents.push(...textures.filter(t => /^Talent_Window\.TalentIcon_\d+$/i.test(t.path)))
     return { name, path: file, textures, issue: errors.get(file) }
   }))
-  return { resolve: referenceIndex(sources), snapshots, errors, talents }
+  return { resolve: referenceIndex(sources), snapshots }
 }
 
 function append(map: Map<IconTexture, IconLink[]>, texture: IconTexture, link: IconLink) {
@@ -98,35 +96,21 @@ function append(map: Map<IconTexture, IconLink[]>, texture: IconTexture, link: I
 const skillId = (link: IconLink) => link.field === 'talent' ? link.talent.skillId : link.skill.id
 const isShared = (uses: IconLink[]) => new Set(uses.map(skillId).filter(id => id !== null)).size > 1
 
-function slotStats(links: readonly IconLink[], field: Origin['field']) {
-  const targets = new Map<IconTexture, IconLink[]>()
-  const unique = new Set<string>()
-  let references = 0, unresolved = 0
-  for (const link of links) {
-    if (link.field !== field) continue
-    references++
-    unique.add(fold(link.reference))
-    if (link.match.target) append(targets, link.match.target, link)
-    else unresolved++
-  }
-  return {
-    references, unresolved, uniqueReferences: unique.size, textures: targets.size,
-    sharedTextures: [...targets.values()].filter(isShared).length,
-  }
-}
-
 /** One reverse edge per consuming slot, but decode each physical object only once.
  * Possible uses are never promoted to confirmed ones, even for equal-looking candidates. */
 export function indexResources(rows: readonly ClientSkill[], files: ReadonlyMap<string, Uint8Array>,
   talents: readonly TalentIconUse[] = []) {
-  const { resolve, snapshots, errors, talents: talentTextures } = packages(files)
-  const unique = new Map<string, { reference: string; match: Match }>()
+  const { resolve, snapshots } = packages(files)
+  const unique = new Map<string, Match>()
   const links: IconLink[] = []
   const reverse = new Map<IconTexture, IconLink[]>(), possible = new Map<IconTexture, IconLink[]>()
   for (const use of references(rows, talents)) {
     const key = fold(use.reference)
-    const match = unique.get(key)?.match ?? resolve(use.reference)
-    if (!unique.has(key)) unique.set(key, { reference: use.reference, match })
+    let match = unique.get(key)
+    if (!match) {
+      match = resolve(use.reference)
+      unique.set(key, match)
+    }
     const link = { ...use, match }
     links.push(link)
     if (match.target) append(reverse, match.target, link)
@@ -135,52 +119,9 @@ export function indexResources(rows: readonly ClientSkill[], files: ReadonlyMap<
 
   const textures = [...reverse.keys()]
   const shared = textures.filter(texture => isShared(reverse.get(texture)!))
-  function audit() {
-    const statuses: Record<Match['status'], number> = {
-      exact: 0, unique: 0, ambiguous: 0, missing: 0, invalid: 0, unavailable: 0,
-    }
-    const unresolved = []
-    for (const { reference, match } of unique.values()) {
-      statuses[match.status]++
-      if (!match.target) unresolved.push({
-        reference, reason: match.reason, packages: match.packages,
-        candidates: match.candidates.map(t => ({ file: t.file, path: t.path })),
-      })
-    }
-    const decodeErrors = []
-    let decoded = 0, decodedLevels = 0
-    // Include unassigned talent art and candidates as inventory, without selecting a winner.
-    const inventory = new Set([...textures, ...possible.keys(), ...talentTextures])
-    for (const texture of inventory) {
-      const { file, path, info } = texture
-      try {
-        const pkg = snapshots.get(file)!
-        for (const [level, mip] of info.levels.entries()) {
-          const image = pkg.pixels(path, level)
-          if (image.width !== mip.width || image.height !== mip.height ||
-            image.rgba.length !== mip.width * mip.height * 4) throw new Error('Invalid mip ' + level)
-          decodedLevels++
-        }
-        decoded++
-      } catch (error) {
-        decodeErrors.push({ path: file + ':' + path, message: error instanceof Error ? error.message : String(error) })
-      }
-    }
-    return {
-      references: links.length, uniqueReferences: unique.size, statuses,
-      fields: {
-        icon: slotStats(links, 'icon'),
-        icon_panel: slotStats(links, 'icon_panel'),
-        talent: slotStats(links, 'talent'),
-      },
-      textures: textures.length, sharedTextures: shared.length, talentTextures: talentTextures.length,
-      inventory: inventory.size, decoded, decodedLevels, decodeErrors, unresolved,
-      packageErrors: [...errors].map(([file, message]) => ({ file, message })),
-    }
-  }
   return {
-    links, textures, shared, talentTextures, resolve, audit,
-    pixels: (texture: IconTexture) => snapshots.get(texture.file)!.pixels(texture.path),
+    links, textures, shared, resolve,
+    pixels: (texture: IconTexture, level = 0) => snapshots.get(texture.file)!.pixels(texture.path, level),
     uses: (texture: IconTexture): readonly IconLink[] => reverse.get(texture) ?? [],
     possibleUses: (texture: IconTexture): readonly IconLink[] => possible.get(texture) ?? [],
   }

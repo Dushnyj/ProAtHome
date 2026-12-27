@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { TriggerCard } from '../tools/studio/icon-catalogue.ts'
-import { hudEffects, themeEffects } from '../tools/studio/trigger-hud-model.ts'
+import type { TriggerCard } from '../src/studio/icon-catalogue.ts'
+import { hudEffects, themeEffects } from '../src/studio/trigger-hud-model.ts'
 
 test('theme scenes project only enabled status and primary-icon edits, never inactive drafts',()=>{
   const rule = {id:1086,field:'icon',levels:[2],allowShared:false,image:'example'} as const

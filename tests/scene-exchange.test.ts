@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { exchange, exchangeColumns, exchangeLayout } from '../tools/studio/scene-exchange.ts'
-import { ScenePainter } from '../tools/studio/scene-draw.ts'
+import { exchange, exchangeColumns, exchangeLayout } from '../src/studio/scene-exchange.ts'
+import { ScenePainter } from '../src/studio/scene-draw.ts'
 import { materials } from '../src/theme/materials.ts'
 
 test('World Trade: native column runs cover both 958px lists and the 558px register list', () => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { inflateSync } from 'node:zlib'
-import { dialogGeometry } from '../tools/studio/scene-dialogs.ts'
+import { dialogGeometry } from '../src/studio/scene-dialogs.ts'
 import { materials } from '../src/theme/materials.ts'
 import effects from '../assets/theme/option-skills.json' with { type: 'json' }
 

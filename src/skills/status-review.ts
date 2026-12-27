@@ -32,7 +32,7 @@ interface Evidence {
   effect?: { id:number; kind:'buff'|'debuff'; via:'cast'|'proc' }
 }
 
-// Scryde X skillgrp.dat + skillname-ru.dat, at the snapshot in docs/skills.md.
+// Status families identified in Scryde X skillgrp.dat and skillname-ru.dat.
 // Check the family shape rather than an icon: a user may already have edited
 // the texture in this set. A new combination of roles needs its own review.
 const observations: readonly Evidence[] = [

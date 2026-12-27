@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { defaults, demoPreview } from '../src/cooldown/index.ts'
-import { interpolate } from '../tools/studio/motion.ts'
+import { interpolate } from '../src/studio/motion.ts'
 
 test('transparent source pixels cannot dim or tint the interpolated line', () => {
   const a = Uint8Array.of(0, 255, 0, 0, 255, 0, 0, 255)

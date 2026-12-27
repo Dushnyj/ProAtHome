@@ -27,7 +27,7 @@ npm run check
 npm run test:studio
 ```
 
-Команды SDK требуют сети, но не файлов игры. Для `test:studio` на Linux установите Chromium: `npx playwright install --with-deps chromium`. Проверки игровых файлов выполняются отдельно на [локальных копиях](catalog.md).
+Команды SDK требуют сети, но не файлов игры. Для `test:studio` на Linux установите Chromium: `npx playwright install --with-deps chromium`. Для запуска тестов файлы клиента не нужны.
 
 ## Смена major и откат
 

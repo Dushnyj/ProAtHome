@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { strFromU8, unzipSync } from 'fflate'
-import type { IconCard, TriggerCard } from '../tools/studio/icon-catalogue.ts'
-import { graph } from '../tools/studio/icon-labels.ts'
-import { filterTriggers, initialFilter } from '../tools/studio/trigger-selection.ts'
-import { inBranch } from '../tools/studio/icon-branches.ts'
+import type { IconCard, TriggerCard } from '../src/studio/icon-catalogue.ts'
+import { graph } from '../src/studio/icon-labels.ts'
+import { filterTriggers, initialFilter } from '../src/studio/trigger-selection.ts'
+import { inBranch } from '../src/studio/icon-branches.ts'
 
 test('offline trigger cards preserve actual textures, class unions, ranks and linked native effects', () => {
   const zip = unzipSync(readFileSync('assets/skills/catalogue.bin'))

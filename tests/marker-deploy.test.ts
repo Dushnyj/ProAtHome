@@ -3,8 +3,8 @@ import test from 'node:test'
 import type { Deployment } from '../src/deploy/index.ts'
 import { markerDefaults, type MarkerSettings } from '../src/marker/settings.ts'
 import { current, fresh, snapshot } from '../src/sets/index.ts'
-import type { Engine } from '../tools/studio/engine.ts'
-import { editorFor, owns, packages, plan, Resource, shared } from '../tools/studio/mods.ts'
+import type { Engine } from '../src/studio/engine.ts'
+import { editorFor, owns, packages, plan, Resource, shared } from '../src/studio/mods.ts'
 
 const initial = current(fresh())
 const stock = { ...initial, markerEnabled: true }

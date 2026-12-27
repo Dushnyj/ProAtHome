@@ -4,7 +4,7 @@ import { skillIconDefaults } from '../src/skill-icons/settings.ts'
 import { datFile, packageFile, talentFile } from '../src/skill-icons/names.ts'
 import { commitIconUpdate, inspectIconUpdate, paths, recoverIconUpdate, stageIconUpdate, startIconUpdate }
   from '../src/skill-icons/transaction.ts'
-import { iconPaths, nextIconAction, noIcons, skillEdits } from '../tools/studio/icon-deploy.ts'
+import { iconPaths, nextIconAction, noIcons, skillEdits } from '../src/studio/icon-deploy.ts'
 import { TestIconStore } from './skill-icon-store.ts'
 
 const b = (n: number) => Uint8Array.of(n)

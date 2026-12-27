@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { achievements, community, communityLayout, services } from '../tools/studio/scene-community.ts'
-import { ScenePainter } from '../tools/studio/scene-draw.ts'
+import { achievements, community, communityLayout, services } from '../src/studio/scene-community.ts'
+import { ScenePainter } from '../src/studio/scene-draw.ts'
 import { materials } from '../src/theme/materials.ts'
 
 function shell(draw: (p: ScenePainter) => void, actions = new Map<string, number>()) {

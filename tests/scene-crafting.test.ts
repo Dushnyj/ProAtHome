@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { augmentation, crafting, craftLayout, enchant, macros } from '../tools/studio/scene-crafting.ts'
-import { ScenePainter } from '../tools/studio/scene-draw.ts'
-import { origin, viewport } from '../tools/studio/scene-layout.ts'
-import type { Scene } from '../tools/studio/theme-scenes.ts'
+import { augmentation, crafting, craftLayout, enchant, macros } from '../src/studio/scene-crafting.ts'
+import { ScenePainter } from '../src/studio/scene-draw.ts'
+import { origin, viewport } from '../src/studio/scene-layout.ts'
+import type { Scene } from '../src/studio/theme-scenes.ts'
 
 // Capture only the native window shells; no DOM, screenshot, or game install
 // is needed. The projected bounds include the protruding header and rails.

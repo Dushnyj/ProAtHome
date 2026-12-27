@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { encode } from 'fast-png'
-import { openUtx } from 'utx-engine'
-import { readLevel } from 'utx-engine/native'
-import { macroBytes, macroSize } from '../src/macro-icons/profile.ts'
+import { macroSize } from '../src/macro-icons/profile.ts'
 import { decodeMacro, professionIcons } from '../src/macro-icons/render.ts'
 import { professionGraph } from '../src/skills/professions.ts'
-import { skillInputs } from './skill-inputs.ts'
 
 // Visual equivalents of the ranking portraits, not skill ownership. Use class
 // keys, not positions in the tree (Inspector/Judicator have two paths). Some
@@ -25,7 +22,7 @@ const artwork: Readonly<Record<string,number|string>> = {
 }
 const classes = professionGraph('scryde-x-2027').all
 const snapshot = 'assets/skills/portraits.json'
-export function classPortraitSource(key:string) {
+function classPortraitSource(key:string) {
   const id = artwork[key]
   if (id === undefined) return
   return typeof id === 'number'
@@ -33,30 +30,7 @@ export function classPortraitSource(key:string) {
     : {pack:'ScrydeIcon.utx',path:id}
 }
 
-// Fixture-only preparation. Share the final tier with the macro gallery,
-// never scale the 24px ranking frame or recompress its colours.
-export async function collectClassPortraits() {
-  const inputs = skillInputs()
-  const blocks: Record<string,string> = {}
-  for (const pack of ['Icon.utx','ScrydeIcon.utx']) {
-    const bytes = (await inputs.load([pack],'SysTextures')).get(pack)!
-    const pkg = openUtx(pack,bytes)
-    for (const key of Object.keys(artwork)) {
-      const {pack:file,path} = classPortraitSource(key)!
-      if (file !== pack || Object.hasOwn(blocks,path)) continue
-      const texture = pkg.texture(path)
-      const level = texture.levels[0]!
-      assert.deepEqual([texture.format,level.width,level.height,level.length],
-        ['DXT1',macroSize,macroSize,macroBytes],path)
-      blocks[path] = Buffer.from(readLevel(pack,bytes,level.offset,level.length)).toString('base64')
-    }
-  }
-  await inputs.verify()
-  return blocks
-}
-
-// The standalone build needs no fixture directory. Decode the native textures
-// once at build time and ship lossless PNGs, not an additional runtime atlas.
+// Decode stock textures once at build time; the browser receives lossless PNGs.
 export async function classPortraits() {
   const blocks: Record<string,string> = JSON.parse(await readFile(snapshot,'utf8'))
   assert.deepEqual(new Set(Object.keys(artwork)),new Set(classes.filter(p => p.tier !== 3).map(p => p.key)))
@@ -70,9 +44,4 @@ export async function classPortraits() {
     urls[key] = 'data:image/png;base64,' + Buffer.from(png).toString('base64')
   }
   return urls
-}
-
-if (import.meta.main) {
-  const blocks = await collectClassPortraits()
-  await writeFile(snapshot,JSON.stringify(blocks,null,2) + '\n')
 }

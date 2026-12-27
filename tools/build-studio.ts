@@ -25,15 +25,14 @@ const sharedStock: Plugin = {
 
 async function bundle(entry: string, define: Record<string, string> = {}, plugins: Plugin[] = []) {
   const result = await build({
-    entryPoints: ['tools/studio/' + entry], bundle: true, write: false,
+    entryPoints: ['src/studio/' + entry], bundle: true, write: false,
     platform: 'browser', format: 'iife', charset: 'utf8', target: 'es2023', minify: true, metafile: true, define, plugins
   })
   for (const path of Object.keys(result.metafile.inputs)) {
-    const skillWorker = entry === 'icon-worker.ts'
-    if (/^(fixtures|src\/utx|tools\/(catalog|lab))\//.test(path) ||
-      (!skillWorker && /^(src\/catalog|node_modules\/datelier)\//.test(path)) ||
-      (skillWorker && path.startsWith('src/catalog/') && path !== 'src/catalog/links.ts'))
-      throw Error('Unexpected dependency in cooldown studio: ' + path)
+    // Only the skill worker parses DAT files. Ship no Node tools or test data.
+    if (/^(tools|tests|fixtures)\//.test(path) ||
+        (entry !== 'icon-worker.ts' && path.startsWith('node_modules/datelier/')))
+      throw Error('Unexpected dependency in ' + entry + ': ' + path)
   }
   return result.outputFiles[0]!.text
 }
@@ -79,8 +78,8 @@ const main = await bundle('main.ts', {
   MACROS_ICON: await modIcon('macros'),
 })
 const style = (await Promise.all(['style', 'game-pixels', 'targets', 'bars', 'theme', 'marker', 'highlights','skill-icons','icon-tree','icon-designer','icon-batch','macros','triggers','trigger-hud'].map(name =>
-  readFile('tools/studio/' + name + '.css', 'utf8')))).join('\n')
-const template = await readFile('tools/studio/index.html', 'utf8')
+  readFile('src/studio/' + name + '.css', 'utf8')))).join('\n')
+const template = await readFile('src/studio/index.html', 'utf8')
 const logo = await svg('assets/mooncat.svg')
 const notices = await Promise.all(['fast-png/LICENSE', 'fflate/LICENSE', 'iobuffer/LICENSE','datelier/THIRD-PARTY-NOTICES.md']
   .map(async name => name + '\n' + await readFile('node_modules/' + name, 'utf8')))

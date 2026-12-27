@@ -1,4 +1,4 @@
-import { fold } from '../catalog/links.ts'
+import { fold } from '../texture-links.ts'
 import { bindSkills, type ClientSkill, type SkillDatabase } from '../skills/index.ts'
 import { selectRanks, type RankSelector } from '../skills/ranks.ts'
 import { ownership } from '../skills/ownership.ts'

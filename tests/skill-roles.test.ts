@@ -4,9 +4,9 @@ import test from 'node:test'
 import { strFromU8, unzipSync } from 'fflate'
 import registry from '../assets/skills/roles.json' with { type:'json' }
 import { bindSkills, skillDatabase, type ClientSkill } from '../src/skills/index.ts'
-import type { IconCard } from '../tools/studio/icon-catalogue.ts'
-import { graph, jobs } from '../tools/studio/icon-labels.ts'
-import { inBranch } from '../tools/studio/icon-branches.ts'
+import type { IconCard } from '../src/studio/icon-catalogue.ts'
+import { graph, jobs } from '../src/studio/icon-labels.ts'
+import { inBranch } from '../src/studio/icon-branches.ts'
 
 const raw = unzipSync(readFileSync('assets/skills/catalogue.bin'),{filter:f => f.name === 'catalogue.json'})
 const {cards}:{cards:IconCard[]} = JSON.parse(strFromU8(raw['catalogue.json']!))

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { TestIconStore } from './skill-icon-store.ts'
 import { startIconUpdate, commitIconUpdate, recoverIconUpdate, paths } from '../src/skill-icons/transaction.ts'
-import { datFile, talentFile } from '../src/skill-icons/build.ts'
+import { datFile, talentFile } from '../src/skill-icons/names.ts'
 import { packageFile } from '../src/skill-icons/package.ts'
 
 const b = (n: number) => Uint8Array.of(n)

@@ -3,12 +3,12 @@ import test from 'node:test'
 import { inflateSync } from 'node:zlib'
 import sprites from '../assets/theme/window-samples.json' with { type: 'json' }
 import wardrobe from '../assets/theme/wardrobe/samples.json' with { type: 'json' }
-import { desktop } from '../tools/studio/scene-layout.ts'
+import { desktop } from '../src/studio/scene-layout.ts'
 import {
   actions, bag, chat, gear, gridPanels, origin, outer, skillColumns, skillGroups, skillHeight,
   skillStart, skillView, slotStep, systemChat,
-} from '../tools/studio/window-geometry.ts'
-import { origin as sceneOrigin } from '../tools/studio/scene-layout.ts'
+} from '../src/studio/window-geometry.ts'
+import { origin as sceneOrigin } from '../src/studio/scene-layout.ts'
 
 test('Only content sprites remain static; controls and backing plates use the UTX provider', () => {
   assert.deepEqual(Object.keys(sprites).sort(), ['actions', 'bag', 'currency', 'gear', 'henna', 'role', 'skills'])

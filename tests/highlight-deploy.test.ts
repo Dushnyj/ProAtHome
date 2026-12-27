@@ -4,9 +4,9 @@ import type { Deployment } from '../src/deploy/index.ts'
 import { changeStyle, highlightDefaults, styleDefault, tracks, type HighlightSettings, type Track } from '../src/highlight/settings.ts'
 import { current, fresh, snapshot, type Snapshot } from '../src/sets/index.ts'
 import type { SharedEdit } from '../src/theme/package.ts'
-import type { Engine } from '../tools/studio/engine.ts'
-import { owns, packages, plan, Resource } from '../tools/studio/mods.ts'
-import { highlightChanges } from '../tools/studio/highlight-labels.ts'
+import type { Engine } from '../src/studio/engine.ts'
+import { owns, packages, plan, Resource } from '../src/studio/mods.ts'
+import { highlightChanges } from '../src/studio/highlight-labels.ts'
 
 const initial = current(fresh())
 const active = { enabled: true, preset: 'outline', styles: {} } as const

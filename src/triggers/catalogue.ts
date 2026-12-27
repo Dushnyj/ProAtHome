@@ -1,4 +1,4 @@
-import { parseReference } from '../catalog/links.ts'
+import { parseReference } from '../texture-links.ts'
 import { label } from '../skills/anchors.ts'
 import type { ClientSkill, SkillDatabase, SkillRole } from '../skills/index.ts'
 import { skillDirectory, type SkillDirectory } from '../skills/directory.ts'

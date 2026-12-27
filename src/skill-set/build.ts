@@ -1,5 +1,5 @@
 import type { Pixels } from 'utx-engine'
-import { fold, parseReference } from '../catalog/links.ts'
+import { fold, parseReference } from '../texture-links.ts'
 import { indexResources, readSkills, type SkillDatabase } from '../skills/index.ts'
 import { planSkillIcons, requireApproval, type IconTarget } from '../skill-icons/plan.ts'
 import { buildIconPackage, packageName, packageFile } from '../skill-icons/package.ts'
