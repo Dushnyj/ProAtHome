@@ -262,7 +262,7 @@ try {
         const before = await geometry()
         assert.equal(before.outer, 0, 'Page scroll: ' + label)
         assert.equal(before.inside, 0, 'Fit scroll: ' + label)
-        assert(before.stage[3]! > 60, 'Preview too short: ' + label)
+        assert(before.stage[3]! > 60, 'Preview too short: ' + label + ' (' + before.stage[3] + 'px)')
         if (width >= 1280 && height >= 720) assert.equal(before.settings, 0, 'Settings scroll: ' + label)
         await scene('shortcuts')
         assert.deepEqual(await geometry(), before, 'Scene change moved the layout: ' + label)
@@ -271,6 +271,13 @@ try {
         assert.deepEqual(clipped, [], 'Layout at ' + width + ' ' + lang)
       }
     }
+    await page.setViewportSize({ width: 320, height: 568 })
+    const wide = await page.addStyleTag({ content: 'body,button,select{letter-spacing:1px!important}' })
+    const narrow = await geometry()
+    assert(narrow.stage[3]! > 60 && !narrow.outer && !narrow.inside, 'Compact display with wide fallback fonts')
+    assert(await q('[data-side=split]').isVisible())
+    assert.equal(await q('[data-side=split]').getAttribute('aria-label'), 'Сравнить')
+    await wide.evaluate(el=>el.parentNode?.removeChild(el))
     await page.setViewportSize({ width: 1540, height: 900 })
     console.log('Themes: overview, one sky, stable stage, 22 RU/EN layouts, presets, masks and reload OK')
 

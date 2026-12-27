@@ -92,7 +92,7 @@ export function stageHtml(connected: boolean, single?: ThemeFile, samples: strin
         ${connected ? `<button data-side="live" title="${esc(hint)}" aria-label="${esc(hint)}">${prior}</button>` : ''}
         <button data-side="stock">${stock}</button>
         <button data-side="result">${tr('Ваш вариант', 'Your version')}</button>
-        <button data-side="split">${icon('expand')}${split}</button>
+        <button data-side="split" title="${split}" aria-label="${split}">${icon('expand')}<span>${split}</span></button>
       </div>
     </div></section>`
 }
