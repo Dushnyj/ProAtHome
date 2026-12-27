@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Pro at Home</title>
+  <link rel="icon" type="image/svg+xml" href="@@LOGO@@">
+  <!--style-->
+</head>
+<body>
+  <div id="shell">
+    <header>
+      <a class="brand" href="#home" aria-label="Pro at Home"><img src="@@LOGO@@" alt=""><span>Pro <b>at Home</b></span></a>
+      <div id="tools"></div>
+    </header>
+    <nav aria-label="Меню"></nav>
+    <div id="body">
+      <div id="content">
+        <aside id="warning" hidden></aside>
+        <main></main>
+      </div>
+    </div>
+    <footer>
+      <span id="saved" role="status"></span>
+    </footer>
+  </div>
+  <div id="notice" role="alert" hidden></div>
+  <div id="busy" hidden role="status"></div>
+  <dialog aria-labelledby="modal-heading">
+    <form method="dialog">
+      <h2 id="modal-heading"></h2>
+      <div id="modal-text"></div>
+      <div class="buttons">
+        <button value="cancel" type="button">Отмена</button>
+        <button value="ok" type="submit" class="primary">Продолжить</button>
+      </div>
+    </form>
+  </dialog>
+  <input type="file" id="import" accept=".json,application/json" hidden>
+  <input type="file" id="open" accept=".utx,.ugx" hidden>
+  <!--script-->
+</body>
+</html>

@@ -1,0 +1,21 @@
+/* Square game sprites. The bitmap stays native; containers choose a whole
+   zoom or a space budget, never an arbitrary width/height for the image.
+   Scene canvases (map, panels, marker) have their own camera transforms. */
+.game-pixel{
+  --pixel-unit:32px;
+  display:block;flex:none;image-rendering:pixelated;
+  width:calc(var(--pixel-unit) * var(--pixel-zoom,1));
+  height:auto;aspect-ratio:1
+}
+.game-pixel[width="16"]{--pixel-unit:16px}
+.game-pixel[width="28"]{--pixel-unit:28px}
+.game-pixel[width="34"]{--pixel-unit:34px}
+.game-pixel[width="64"]{--pixel-unit:64px}
+/* A compact space can fit fewer complete steps, but never crop, shrink
+   or distort a texture. Older engines fall back to the native size. */
+@supports (width:round(down,100px,32px)){
+  .game-pixel{
+    width:max(var(--pixel-unit),round(down,
+      var(--pixel-budget,calc(var(--pixel-unit) * var(--pixel-zoom,1))),var(--pixel-unit)))
+  }
+}

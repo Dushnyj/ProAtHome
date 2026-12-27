@@ -1,0 +1,53 @@
+{
+  "name": "pro-at-home",
+  "repository": "github:Dushnyj/ProAtHome",
+  "homepage": "https://dushnyj.github.io/ProAtHome/",
+  "description": "Browser-based interface customization for Scryde High Five with DATelier and UTX Engine",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "sdk:check": "node tools/sdk-update.ts --check",
+    "sdk:update": "node tools/sdk-update.ts --write",
+    "test": "node --test tests/*.test.ts",
+    "test:local": "node --test tests/local/*.test.ts",
+    "build": "npm run build:studio && npm run build:catalog && npm run build:lab",
+    "build:studio": "node tools/build-studio.ts",
+    "proof:highlights": "node tools/highlight-proofs.ts",
+    "test:studio": "npm run build:studio && node tests/browser/game-pixels.ts && node tests/browser/studio.ts && node tests/browser/icon-tree.ts && node tests/browser/triggers.ts && node tests/browser/icon-design.ts && node tests/browser/icon-batch.ts && node tests/browser/macros.ts && node tests/browser/targets.ts && node tests/browser/bars.ts && node tests/browser/theme.ts && node tests/browser/theme-extra.ts && node tests/browser/marker.ts && node tests/browser/highlights.ts",
+    "test:studio:reference": "npm run build:studio && node tests/browser/theme-reference.ts",
+    "test:studio:captures": "npm run build:studio && node tests/browser/theme-captures.ts",
+    "test:studio:local": "npm run build:studio && node tests/browser/game-pixels.ts && node tests/browser/studio.ts --local && node tests/browser/macros.ts --local && node tests/browser/targets.ts --local && node tests/browser/bars.ts --local && node tests/browser/theme.ts --local && node tests/browser/theme-extra.ts && node tests/browser/marker.ts --local && node tests/browser/highlights.ts && node tests/browser/highlights-local.ts && node tests/browser/reconnect.ts && node tests/browser/triggers-local.ts && node tests/browser/mixed-set.ts",
+    "build:catalog": "node tools/build-catalog.ts",
+    "build:lab": "node tools/build-lab.ts",
+    "snapshot:catalog": "node tools/snapshot-catalog.ts",
+    "audit:catalog": "node tools/audit-catalog.ts",
+    "audit:skills": "node tools/audit-skills.ts",
+    "audit:lineage": "node tools/audit-lineage.ts",
+    "audit:statuses": "node tools/audit-statuses.ts",
+    "diagnose:triggers": "node tools/trigger-diagnostics.ts",
+    "test:triggers:local": "npm run build:studio && node tests/browser/triggers.ts && node tests/browser/triggers-local.ts && node tests/browser/mixed-set.ts && node --test --test-concurrency=1 tests/local/trigger-*.test.ts",
+    "audit:skill-icons": "node tools/audit-skill-icons.ts",
+    "snapshot:skills": "node tools/skill-anchors.ts",
+    "test:catalog": "npm run build:catalog && node tests/browser/catalog.ts",
+    "test:catalog:local": "npm run build:catalog && node tests/browser/catalog.ts --local",
+    "test:browser": "npm run build && node tests/browser/bench.ts",
+    "test:browser:local": "npm run build && node tests/browser/bench.ts --local",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "datelier": "https://github.com/Dushnyj/DATelier/releases/download/sdk-v1.0.0/datelier-1.0.0.tgz",
+    "fflate": "0.8.4",
+    "utx-engine": "https://github.com/Dushnyj/UTXEngine/releases/download/sdk-v1.2.0/utx-engine-1.2.0.tgz"
+  }
+}
