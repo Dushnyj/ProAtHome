@@ -162,6 +162,9 @@ main:has(#theme-editor) .editor-heading{margin-bottom:8px}
   .stage-compare button{flex:1 1 auto;font-size:11px;padding-inline:3px}
   .stage-compare [data-side=split]{flex:none;width:30px}
   .stage-compare [data-side=split] span{display:none}
+}
+/* Reserve space for the shortcut controls before they can compress the zoom selector. */
+@container(max-width:450px){
   .stage-panel{gap:5px}
   .stage-panel label{font-size:11px}
   .stage-head [data-stage=scale]{width:76px;padding-left:6px;padding-right:20px;background-position:right 5px center}
@@ -169,7 +172,7 @@ main:has(#theme-editor) .editor-heading{margin-bottom:8px}
   .stage-panel select{width:40px;padding-left:6px;padding-right:16px;background-position:right 5px center}
   .stage-head:has(.stage-panel:not([hidden])) [data-stage=play]{display:none}
 }
-@container(max-width:338px){
+@container(max-width:368px){
   .stage-panel .row-count{display:none}
 }
 @media(max-height:680px) and (max-width:839px){
