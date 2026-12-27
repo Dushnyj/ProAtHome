@@ -366,7 +366,9 @@ try {
     await choose('numbers', 'remaining')
     await q('[data-action=reset]').click()
     await confirm()
-    await q('#enabled:checked').waitFor()
+    // The enabled switch stays checked throughout the asynchronous dialog close.
+    await q('[data-action=reset]:disabled').waitFor()
+    assert(await q('#enabled').isChecked())
     await standardChoices()
     await q('[data-action=undo-edit]').click()
     assert(await q('#enabled').isChecked())

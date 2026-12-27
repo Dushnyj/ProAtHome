@@ -251,6 +251,7 @@ try {
   await enabled.check()
   await q('[data-action=reset]').click()
   await q('dialog[open] [value=ok]').click()
+  await q('[data-action=reset]:disabled').waitFor()
   assert.ok(await enabled.isChecked())
   assert.equal(await q('.mc-saved').count(),0)
   await undo.click()
