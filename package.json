@@ -11,6 +11,7 @@
   },
   "scripts": {
     "build": "node tools/build-studio.ts",
+    "preview": "node tools/serve-pages.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "check": "npm run typecheck && npm test",

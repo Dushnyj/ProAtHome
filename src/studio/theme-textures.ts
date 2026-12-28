@@ -61,7 +61,7 @@ export function previewTextures(engine: Engine | undefined, set: Snapshot, side:
       const slot = Number(path.slice('MacroWnd.MacroIcon'.length))
       const change = targets.vitality?.macros?.slots.find(s => s.slot === slot)
       const rgba = change ? decodeMacro(macroNative(slot,change.image)) : !engine || side === 'stock' ? macroStock[slot-1] :
-        side === 'live' ? engine.macroInstalled?.[slot-1] : engine.macroBase?.[slot-1]
+        (side === 'live' ? engine.macroInstalled?.[slot-1] : engine.macroBase?.[slot-1]) ?? macroStock[slot-1]
       if (rgba) canvas = tile(rgba,32,32)
     } else if (file === 'bars' && fills) {
       const strip = strips.find(t => t.path.toLowerCase() === path.toLowerCase())

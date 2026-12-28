@@ -1,5 +1,5 @@
 import { decode, dxtMipParent, encodeChanges, nextMip } from 'utx-engine/native'
-import { materials, native, paint, stockPixels, type Material, type ThemeFile } from './materials.ts'
+import { native, paint, stockPixels, type Material } from './materials.ts'
 import type { ThemeSettings } from './settings.ts'
 
 // Only deviations need to cross the worker boundary. Missing pixels mean an
@@ -7,7 +7,7 @@ import type { ThemeSettings } from './settings.ts'
 export type Skin = ReadonlyMap<string, Uint8Array>
 export type MipTable = ReadonlyMap<string, readonly Uint8Array[]>
 export interface SkinView { base: Skin; current: Skin; currentMips: MipTable }
-export const forFile = (file: ThemeFile) => materials.filter(m => m.file === file)
+export { forFile } from './material-index.ts'
 export const selected = (m: Material, theme: ThemeSettings | null) => !!theme?.groups[m.group]
 
 // Top-level RGBA alone cannot distinguish an old mip generator, or a

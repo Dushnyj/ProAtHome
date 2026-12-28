@@ -6,36 +6,28 @@ import { button, esc, option, when } from './dom.ts'
 import { summary, differences } from './controls.ts'
 import { tr } from './i18n.ts'
 
-declare const COOLDOWN_ICON: string
-declare const TARGETS_ICON: string
-declare const BARS_ICON: string
-declare const THEME_ICON: string
-declare const MARKER_ICON: string
-declare const HIGHLIGHTS_ICON: string
-declare const SKILL_ICONS_ICON: string
-declare const TRIGGERS_ICON: string
-declare const MACROS_ICON: string
-declare const SYSTEM_MESSAGES_ICON: string
+declare const MOD_COVERS: Record<Mod, { src: string; srcset?: string }>
 type Category = 'combat' | 'icons' | 'interface'
-const covers: Record<Mod, { group: Category; src: string }> = {
-  cooldown: { group: 'combat', src: COOLDOWN_ICON },
-  targets: { group: 'combat', src: TARGETS_ICON },
-  highlights: { group: 'combat', src: HIGHLIGHTS_ICON },
-  skillIcons: { group: 'icons', src: SKILL_ICONS_ICON },
-  triggers: { group: 'icons', src: TRIGGERS_ICON },
-  bars: { group: 'interface', src: BARS_ICON },
-  theme: { group: 'interface', src: THEME_ICON },
-  marker: { group: 'interface', src: MARKER_ICON },
-  macros: { group: 'icons', src: MACROS_ICON },
-  systemMessages: { group: 'interface', src: SYSTEM_MESSAGES_ICON },
+const categories: Record<Mod, Category> = {
+  cooldown: 'combat',
+  targets: 'combat',
+  highlights: 'combat',
+  skillIcons: 'icons',
+  triggers: 'icons',
+  bars: 'interface',
+  theme: 'interface',
+  marker: 'interface',
+  macros: 'icons',
+  systemMessages: 'interface',
 }
 
 export function home(set: sets.Outfit) {
   const active = mods.filter(mod => enabled(mod, set))
-  const cards = (group: Category) => mods.filter(mod => covers[mod].group === group).map(mod => {
+  const cards = (group: Category) => mods.filter(mod => categories[mod] === group).map(mod => {
     const on = active.includes(mod)
+    const { src, srcset } = MOD_COVERS[mod]
     return `<a class="mod-card" data-action="configure" href="#${mod}">
-      <img width="52" height="52" src="${covers[mod].src}" alt="">
+      <img width="52" height="52" src="${src}"${srcset ? ` srcset="${srcset}"` : ''} alt="">
       <span class="mod-text"><strong>${modTitle(mod)}</strong>
         <span class="mod-state ${on ? 'on' : ''}">${on ? tr('Включено', 'On') : tr('Выключено', 'Off')}</span>
       </span>

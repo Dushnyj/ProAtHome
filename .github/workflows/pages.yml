@@ -52,10 +52,6 @@ jobs:
         run: npx playwright install --with-deps chromium
       - if: steps.resolve.outputs.check == 'true'
         run: npm run test:studio
-      - if: steps.resolve.outputs.deploy == 'true'
-        run: |
-          mkdir site
-          cp dist/ProAtHome.html site/index.html
       - if: steps.resolve.outputs.changed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -68,7 +64,7 @@ jobs:
       - if: steps.resolve.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: site
+          path: dist/site
 
   sync:
     needs: build

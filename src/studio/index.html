@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; worker-src blob:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; @@CSP@@; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Pro at Home</title>
   <link rel="icon" type="image/svg+xml" href="@@LOGO@@">
+  <!--preload-->
   <!--style-->
 </head>
 <body>
@@ -18,7 +19,7 @@
     <div id="body">
       <div id="content">
         <aside id="warning" hidden></aside>
-        <main></main>
+        <main><p class="route-status" role="status">Pro at Home…</p></main>
       </div>
     </div>
     <footer>

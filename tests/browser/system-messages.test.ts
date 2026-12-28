@@ -4,9 +4,11 @@ import { chromium, type Page } from 'playwright'
 import { createWorkspace } from 'datelier/sdk'
 import { gameFiles } from '../../src/game-language.ts'
 import { presetNames } from '../../src/system-messages/profiles.ts'
+import { servePages } from '../../tools/serve-pages.ts'
 import { positions } from '../../src/studio/message-preview.ts'
 
 const browser = await chromium.launch({channel:process.env.PAH_BROWSER ?? (process.platform === 'win32' ? 'msedge' : 'chromium')})
+const server = process.env.PAH_TEST_PAGES === '1' ? await servePages() : undefined
 const ru = gameFiles.ru.systemMessages, en = gameFiles.en.systemMessages
 const withCopies = process.env.TEST_SYSTEMMSG === '1'
 
@@ -41,7 +43,7 @@ async function bytes(page:Page, file:string) {
 }
 
 try {
-  const page = await browser.newPage({offline:true,viewport:{width:1366,height:768}})
+  const page = await browser.newPage({offline:!server,viewport:{width:1366,height:768}})
   page.setDefaultTimeout(15000)
   const errors:string[] = []
   page.on('pageerror', e => errors.push(e.message))
@@ -66,10 +68,10 @@ try {
   }
   await mkdir('test-results/system-messages',{recursive:true})
   const shot = (name:string) => page.screenshot({path:'test-results/system-messages/'+name+'.png'})
-  // A secure intercepted origin enables OPFS; there is no server or network.
-  await page.route('https://studio.test/',route=>route.fulfill({path:'dist/ProAtHome.html',contentType:'text/html'}))
+  // An intercepted origin provides OPFS in the standalone run.
+  if (!server) await page.route('https://studio.test/',route=>route.fulfill({path:'dist/ProAtHome.html',contentType:'text/html'}))
   await page.addInitScript(()=>Object.defineProperty(window,'showDirectoryPicker',{value:()=>navigator.storage.getDirectory()}))
-  await page.goto('https://studio.test/')
+  await page.goto(server?.url ?? 'https://studio.test/')
   await q('a[href="#systemMessages"]').click()
   await q('#msg-text').waitFor()
   assert(!await q('#enabled').isChecked())
@@ -305,4 +307,5 @@ try {
   assert.deepEqual(errors,[])
 } finally {
   await browser.close()
+  await server?.close()
 }

@@ -5,7 +5,6 @@ import { snapshot } from '../sets/index.ts'
 import type { Engine } from './engine.ts'
 import { $, button, dialog, download, esc, notice, problem } from './dom.ts'
 import { decoded, editorFor, modTitle, owns, packages, plan, Resource, type Mod, type PackageId } from './mods.ts'
-import { isExtra } from '../theme/extra-profile.ts'
 import { trackName } from './highlight-labels.ts'
 import { failure } from '../messages.ts'
 import { tr } from './i18n.ts'
@@ -95,8 +94,9 @@ export class Client {
     this.messages.reset()
     this.deferred.clear()
     for (const r of this.resources) {
+      const wasOpen = r.connected
       r.clear()
-      await r.open()
+      if (wasOpen) await r.open()
     }
   }
   // The remembered handle belongs to the installation, never to an individual
@@ -108,10 +108,9 @@ export class Client {
     this.folderIssue = issue
     this.changed()
   }
-  async start() {
+  async restoreDirectory() {
     try { this.root = await this.storage?.directory() as Directory | undefined }
     catch (e) { notice(problem(e), true) }
-    if (this.root) await this.refresh(false)
   }
   // Heavy packages are not inputs to unrelated editors. Keep any active
   // journal available to restore a previously applied set in full.
@@ -160,8 +159,9 @@ export class Client {
     }
     for (const r of this.resources) {
       if (onlyDeferred && !this.deferred.has(r)) continue
+      let resetWorker = r.connected
       try {
-        if ((isExtra(r.mod) || r.mod === 'marker') && !r.connected && !r.blocked && !this.needsPackage(r)) {
+        if (!r.connected && !r.blocked && !this.needsPackage(r)) {
           const journal = r.mod === 'marker' ? await r.ops.hasHistory(root) :
             !!r.issue || await r.ops.hasUnverifiedChanges(root)
           if (!journal) {
@@ -173,6 +173,7 @@ export class Client {
         this.deferred.delete(r)
         const next = await r.ops.inspect(root)
         if (r.view?.revision === next.revision && r.view.currentHash === next.currentHash) continue
+        resetWorker = true
         await r.load(next)
         changed = true
       } catch (e) {
@@ -189,7 +190,8 @@ export class Client {
         r.clear()
         r.unverified = unverified
         r.issue = e
-        await r.open()
+        // A failed load can leave a partially opened package in the worker.
+        if (resetWorker) await r.open()
         changed = true
       }
     }

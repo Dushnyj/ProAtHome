@@ -14,8 +14,6 @@ import { extraProfiles, isExtra } from '../theme/extra-profile.ts'
 import { layers, layerKey, wantsGauges, wantsTheme, highlightKey, highlightLayer, wantsHighlights, wantsMacros } from '../theme/plan.ts'
 import { studioTracksFor, type StudioTrack, type HighlightSettings } from '../highlight/settings.ts'
 import { trackName } from './highlight-labels.ts'
-import { forFile, matchLevels, previewMaterial } from '../theme/index.ts'
-import { stockPixels } from '../theme/materials.ts'
 import * as deploy from '../deploy/index.ts'
 import type { Engine } from './engine.ts'
 import { tr } from './i18n.ts'
@@ -141,6 +139,9 @@ export class Resource {
       this.outdatedPreview = this.engine.vitalityInstalled?.some((value, i) => value !== expected[i]) ?? true
     }
     if (shared(this.mod) && applied?.themeEnabled && !this.outdatedPreview) {
+      const [{ forFile, matchLevels, previewMaterial }, { stockPixels }] = await Promise.all([
+        import('../theme/index.ts'), import('../theme/materials.ts'),
+      ])
       const skin = this.engine.skins.get(this.mod)
       const current = skin?.current
       this.outdatedPreview = forFile(this.mod).some(m => {

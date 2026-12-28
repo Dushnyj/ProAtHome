@@ -5,7 +5,8 @@ import { tr } from './i18n.ts'
 import { graph, races } from './icon-labels.ts'
 import { inBranch, raceKey, visibleTrees, type Race } from './icon-branches.ts'
 
-declare const CLASS_PORTRAITS: Record<string,string>
+declare const CLASS_PORTRAITS_JSON: string
+const portraits: Record<string, string> = JSON.parse(CLASS_PORTRAITS_JSON)
 const all = () => tr('Все профессии','All classes')
 export const coverageHint = (keys:readonly string[]) => keys.some(key=>graph.get(key)?.wiki === null)
   ? tr(' · Дерево изучения неполное',' · Partial skill tree') : ''
@@ -18,7 +19,7 @@ const caption = (key:string) => {
 
 function portrait(key:string) {
   return `<span class="si-portrait" aria-hidden="true">
-    <img class="game-pixel" width="32" height="32" alt="" src="${CLASS_PORTRAITS[key]}"></span>`
+    <img class="game-pixel" width="32" height="32" alt="" src="${portraits[key]}"></span>`
 }
 
 function familyTitle(root:Profession) {

@@ -1,10 +1,5 @@
-import themeStock from '../theme/stock.json' with { type: 'json' }
-import markerArt from '../../assets/marker/artwork.json' with { type: 'json' }
-import highlightStock from '../../assets/highlight/stock.json' with { type: 'json' }
-import macroReference from '../macro-icons/stock.json' with { type: 'json' }
-import macroArmor from '../../assets/macros/armor.json' with {type:'json'}
-import macroProfessions from '../../assets/macros/professions.json' with {type:'json'}
-import { macroStock } from '../macro-icons/render.ts'
+import { createWorker } from './worker-factory.ts'
+import { macroSlotCount } from '../macro-icons/settings.ts'
 import type { MacroSettings } from '../macro-icons/settings.ts'
 import type { Settings } from '../cooldown/index.ts'
 import type { MarkerSettings } from '../marker/settings.ts'
@@ -19,10 +14,9 @@ import { frameBytes, totalFrames } from '../cooldown/profile.ts'
 import type { HighlightFrames, Request, Reply } from './protocol.ts'
 import { errorText, failure } from '../messages.ts'
 import { locale, tr } from './i18n.ts'
-declare const STUDIO_WORKER: string
 
 export class Engine {
-  readonly worker: Worker
+  private running?: Worker
   private seq = 0
   private paintId = 0
   private cacheKey = ''
@@ -47,29 +41,24 @@ export class Engine {
   vitalityBase: Uint8Array | undefined
   vitalityInstalled: Uint8Array | undefined
   macrosAvailable = true
-  macroBase: readonly Uint8Array[] = macroStock
-  macroInstalled: readonly Uint8Array[] = macroStock
-  macroStandard: readonly boolean[] = macroStock.map(() => true)
+  macroBase: readonly Uint8Array[] = []
+  macroInstalled: readonly Uint8Array[] = []
+  macroStandard: readonly boolean[] = Array(macroSlotCount).fill(true)
   barsBase: BarView | undefined
   barsInstalled: BarView | undefined
   changed: () => void = () => { }
   report: (message: string) => void = () => { }
 
-  constructor() {
-    const url = URL.createObjectURL(new Blob([
-      'const THEME_STOCK=', JSON.stringify(themeStock), ', MARKER_ART=', JSON.stringify(markerArt),
-      ', HIGHLIGHT_STOCK=', JSON.stringify(highlightStock), ', MACRO_STOCK=', JSON.stringify(macroReference),
-      ', MACRO_ARMOR=', JSON.stringify(macroArmor), ', MACRO_PROFESSIONS=', JSON.stringify(macroProfessions), ';', STUDIO_WORKER,
-    ], { type: 'text/javascript' }))
-    try { this.worker = new Worker(url) }
-    finally { URL.revokeObjectURL(url) }
-    this.worker.onerror = this.worker.onmessageerror = () => {
+  private get worker() {
+    if (this.running) return this.running
+    const worker = createWorker('utx')
+    worker.onerror = worker.onmessageerror = () => {
       const error = this.failure = failure('Обработчик UTX остановился. Перезагрузите страницу.', 'The UTX worker stopped. Reload this page.')
       for (const entry of this.waiting.values()) entry.reject(error)
       this.waiting.clear()
       this.report(errorText(error, locale()))
     }
-    this.worker.onmessage = ({ data }: MessageEvent<Reply>) => {
+    worker.onmessage = ({ data }: MessageEvent<Reply>) => {
       const task = this.waiting.get(data.seq)
       if (task) {
         this.waiting.delete(data.seq)
@@ -87,6 +76,8 @@ export class Engine {
         this.changed()
       }
     }
+    this.running = worker
+    return worker
   }
 
   private send(request: Request) {
@@ -154,9 +145,9 @@ export class Engine {
       this.vitalityBase = reply.base
       this.vitalityInstalled = reply.installed ?? reply.base
       this.macrosAvailable = reply.offline || !!reply.macros
-      this.macroBase = reply.macros?.base ?? macroStock
-      this.macroInstalled = reply.macros?.installed ?? macroStock
-      this.macroStandard = reply.macros?.standard ?? macroStock.map(() => reply.offline)
+      this.macroBase = reply.macros?.base ?? []
+      this.macroInstalled = reply.macros?.installed ?? []
+      this.macroStandard = reply.macros?.standard ?? Array(macroSlotCount).fill(reply.offline)
     } else if (reply.kind === 'shared') {
       this.barsStandard = reply.standard
       this.barsBase = reply.base

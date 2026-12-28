@@ -4,7 +4,6 @@ import type { IconCatalogue } from './icon-catalogue.ts'
 import { tr } from './i18n.ts'
 
 import { createIconWorker } from './icon-runtime.ts'
-declare const ICON_CATALOGUE: string
 
 // Only open DAT/UTX when entering this editor. An in-flight load survives a
 // language or set change, but a different folder must never inherit its result.
@@ -21,10 +20,11 @@ export function loadIcons(root:FileSystemDirectoryHandle | undefined, revision:n
     }
     worker.onerror = e => { worker.terminate(); reject(new Error(e.message)) }
     worker.onmessageerror = () => { worker.terminate(); reject(new Error(tr('Ошибка загрузки каталога','Failed to load catalogue'))) }
-    try { worker.postMessage({root,stock:ICON_CATALOGUE}) }
+    try { worker.postMessage({root}) }
     catch (e) { worker.terminate(); reject(e) }
   })
   cached = {root,revision,ready}
+  void ready.catch(() => { if (cached?.ready === ready) cached = undefined })
   return ready
 }
 

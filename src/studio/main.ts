@@ -2,33 +2,22 @@ import * as sets from '../sets/index.ts'
 import { parseSettings, type Settings } from '../cooldown/settings.ts'
 import { Client } from './client.ts'
 import { Engine } from './engine.ts'
-import { Preview } from './preview.ts'
+import { loadEditor, type BoundEditor } from './editors.ts'
 import { icon } from './art.ts'
 import { $, button, dialog, download, esc, notice, option, problem, when } from './dom.ts'
-import { controls, differences, enable, syncControl } from './controls.ts'
+import { differences, enable } from './controls.ts'
 import { comparisons, home, outfits, restorePage, settingsPage } from './pages.ts'
 import { enabled, mods, modTitle, owns, packages, plan, switches, type Mod } from './mods.ts'
-import { themeHtml, bindTheme } from './theme.ts'
-import { barsHtml, bindBars } from './bars.ts'
-import { markerHtml, bindMarker } from './marker.ts'
-import { highlightsHtml, bindHighlights } from './highlights.ts'
-import { bindSkillIcons, skillIconsHtml } from './skill-icons.ts'
-import { bindTriggers, triggersHtml } from './triggers.ts'
-import { bindMacros, macrosHtml } from './macros.ts'
-import { bindSystemMessages, systemMessagesHtml } from './system-messages.ts'
 import { presetName as messagePresetName } from './message-labels.ts'
-import { TargetEditor } from './targets.ts'
 import { locale, tr } from './i18n.ts'
 import { bindToolbar, heading } from './topbar.ts'
 
 const engine = new Engine()
-const preview = new Preview(engine)
-const targets = new TargetEditor(engine)
 const main = $('main')
 let store: sets.Store | undefined
 let library: sets.Library
 let client: Client
-let saved = false, dirty = false, initialized = false
+let saved = false, dirty = false, initialized = false, connecting = false
 const volatileEdits = new Set<string>()
 const edits = new sets.EditHistory()
 let saving: Promise<void> | undefined
@@ -78,10 +67,10 @@ function status() {
     $<HTMLButtonElement>('[data-action="reset"]').disabled = !sets.canReset(item, section(mod))
   }
   const apply = $<HTMLButtonElement>('#apply')
-  apply.disabled = focused?.copy ? focused.missingHighlights(item).length > 0 || focused.missingMacros(item) :
+  apply.disabled = connecting || (focused?.copy ? focused.missingHighlights(item).length > 0 || focused.missingMacros(item) :
     !!client.standalone || !client.root || client.needsReconnect || blocked || client.messages.blocked(item) ||
       (!changes.length && !iconJob && !messageJob) ||
-      iconJob === 'recover' || client.iconState === 'error' || dirty || !!main.querySelector('.msg-settings [aria-invalid=true]')
+      iconJob === 'recover' || client.iconState === 'error' || dirty || !!main.querySelector('.msg-settings [aria-invalid=true]'))
   const reverting = (changes.length > 0 || iconJob === 'restore' || messageJob === 'restore') &&
     (!iconJob || iconJob === 'restore') && messageJob !== 'apply' &&
     changes.every(r => r.changeFor(item) === 'restore')
@@ -144,24 +133,39 @@ const visible = new IntersectionObserver(entries => {
     })
   }
 })
-function editorControls(item: sets.Outfit) {
-  const root = $('#controls')
-  for (const fields of root.querySelectorAll('fieldset.fields')) fields.remove()
-  root.insertAdjacentHTML('beforeend', controls(item, preview.skill))
-  syncControl(item.settings)
-  return item
-}
 
-interface BoundEditor {
-  sync(item: sets.Outfit): void
-  dispose?(): void
-  isLoading?(): boolean
+type Editor = Awaited<ReturnType<typeof loadEditor>>
+const loaded = new Map<Mod, Editor>()
+const loading = new Map<Mod, Promise<Editor>>()
+let navigation = 0
+
+function prepare(mod: Mod, ticket: number) {
+  main.innerHTML = `<p class="route-status" role="status">${esc(modTitle(mod))} · ${tr('Загрузка…', 'Loading…')}</p>`
+  const task = loading.get(mod) ?? loadEditor(mod, engine)
+  loading.set(mod, task)
+  guard(async () => {
+    try {
+      loaded.set(mod, await task)
+    } catch (error) {
+      if (ticket !== navigation || page() !== mod) return
+      main.innerHTML = `<div class="route-status" role="alert">
+        <p>${tr('Не удалось загрузить редактор. Проверьте соединение и обновите страницу.',
+          'Could not load the editor. Check your connection and reload the page.')}</p>
+        ${button('reload',tr('Обновить страницу','Reload page'),'secondary','reset')}</div>`
+      console.error(error)
+      return
+    } finally {
+      loading.delete(mod)
+    }
+    if (ticket === navigation && page() === mod) render()
+  })
 }
 
 let bound: BoundEditor | undefined
 
 function render() {
   if (!initialized) return
+  const ticket = ++navigation
   bound?.dispose?.()
   bound = undefined
   visible.disconnect()
@@ -178,7 +182,15 @@ function render() {
     if (a.getAttribute('href') === '#' + (mod ? 'home' : route)) a.setAttribute('aria-current', 'page')
     else a.removeAttribute('aria-current')
   }
+  $('#tools').inert = connecting
   $('#tools').innerHTML = heading(client, library)
+  if (connecting) {
+    const label = tr('Проверка файлов…', 'Checking files…')
+    main.innerHTML = route === 'home' ? home(active()) : '<p class="route-status" role="status">' + label + '</p>'
+    status()
+    $('#saved').textContent = label
+    return
+  }
   refreshWarning()
   const item = active()
   if (route === 'sets') {
@@ -189,52 +201,30 @@ function render() {
   else if (route === 'settings') main.innerHTML = settingsPage(client)
   else if (!mod) main.innerHTML = home(item)
   else {
+    const open = loaded.get(mod)
+    if (!open) {
+      prepare(mod, ticket)
+      status()
+      return
+    }
     const scope = client.scope(mod)
     const resource = scope.find(r => r.connected) ?? scope[0] ?? client.resources[0]!
     const on = enabled(mod, item)
     const source = resource.blocked ? tr('Для отката', 'Backup') : resource.view ? tr('Сейчас в игре', 'In game now') :
       resource.copy ? tr('В файле', 'In file') : tr('Стандартно', 'Default')
     const undo = tr('Отменить последнее действие', 'Undo last edit')
-    main.innerHTML = `<div class="heading editor-heading">
+    const header = `<div class="heading editor-heading">
        <a href="#home" class="back" aria-label="${tr('На главную', 'Back to home')}">${icon('back')}</a><h1>${modTitle(mod)}</h1>
        ${enable(on)}
        <div class="edit-actions">
          ${button('undo-edit', '', 'bare', 'undo', `title="${undo} (Ctrl+Z)" aria-label="${undo}" aria-keyshortcuts="Control+z Meta+z"`)}
          ${button('reset', tr('Сбросить', 'Reset'), 'bare', 'reset', `title="${tr('Сбросить настройки', 'Reset settings')}" aria-label="${tr('Сбросить', 'Reset')}"`)}
-       </div></div>
-      ${mod === 'skillIcons' ? skillIconsHtml() :
-        mod === 'triggers' ? triggersHtml() :
-        mod === 'systemMessages' ? systemMessagesHtml() :
-        mod === 'macros' ? macrosHtml() :
-        mod === 'theme' ? themeHtml(client) :
-        mod === 'highlights' ? highlightsHtml() :
-        mod === 'marker' ? markerHtml(item, resource.connected) :
-        mod === 'bars' ? barsHtml(source, resource.connected, client.standalone?.mod) :
-        mod === 'targets' ? targets.html(source, resource.connected) : `
-      <div class="columns" id="controls">${preview.html(!resource.connected, source)}</div>
-      ${!resource.connected ? `<div class="reminder">${icon('info')}<span>${tr(
-        'Демо. Подключите папку игры или откройте L2_SkillTime.utx для точного предпросмотра.',
-        'Demo. Select your game folder or open L2_SkillTime.utx for an exact preview.')}</span>${button('file', tr('Открыть UTX отдельно', 'Open UTX file'), 'bare')}</div>` : ''}`}`
-    if (mod === 'macros') bound = bindMacros(engine, item, resource.connected, source,
-      next => commit(mod, sets.editMacros(library, next)))
-    else if (mod === 'skillIcons') bound = bindSkillIcons(item, client,
-      next => commit(mod, sets.editSkillIcons(library, next)))
-    else if (mod === 'triggers') bound = bindTriggers(item, client,
-      next => commit(mod, sets.editTriggers(library, next)),engine)
-    else if (mod === 'systemMessages') bound = bindSystemMessages(item, client,
-      next => commit(mod, sets.editSystemMessages(library, next)), status)
-    else if (mod === 'theme') bound = bindTheme(engine, item, client,
-      next => commit(mod, sets.editTheme(library, next)))
-    else if (mod === 'highlights') bound = bindHighlights(engine, item, client,
-      next => commit(mod, sets.editHighlights(library, next)))
-    else if (mod === 'marker') bound = bindMarker(main, engine, item,
-      next => commit(mod, sets.editMarker(library, next)))
-    else if (mod === 'bars') bound = bindBars(engine, item, client, next => commit(mod, sets.editBars(library, next)))
-    else if (mod === 'targets') bound = targets.attach(item, next => commit(mod, sets.editTargets(library, next)))
-    else {
-      preview.attach(editorControls(item))
-      bound = { sync: next => preview.request(editorControls(next)), dispose: () => preview.clear() }
-    }
+       </div></div>`
+    bound = open({
+      item, main, client, connected: resource.connected, source, status,
+      mount(html) { main.innerHTML = header + html },
+      save: edit => commit(mod, edit(library)),
+    })
   }
   status()
   guard(() => client.loadNeeded())
@@ -279,6 +269,7 @@ async function action(key: string, el: HTMLElement) {
   const explicit = packages.find(k => k === group)
   const resource = explicit ? client.resource(explicit) : client.scope(editor()).find(r => r.view?.last)
   switch (key) {
+    case 'reload': location.reload(); return
     case 'folder': return el.closest('header') && client.needsReconnect ? client.reconnect() : client.choose()
     case 'refresh': return client.refresh()
     case 'file': $('#open').click(); return
@@ -366,8 +357,7 @@ async function action(key: string, el: HTMLElement) {
 function update(key: keyof Settings, value: unknown) {
   const next = parseSettings({ ...active().settings, [key]: value })
   commit('cooldown', sets.edit(library, next))
-  syncControl(next, key)
-  preview.request(active(), key)
+  bound?.sample?.(active(), key)
 }
 
 function bind() {
@@ -466,10 +456,20 @@ async function start() {
       (page() === 'sets' && library.sets.some(set => resource.required(set)))
   }
   engine.report = message => notice(message, true)
-  client.changed = render
-  await client.start()
+  client.changed = () => { if (!connecting) render() }
+  await client.restoreDirectory()
   initialized = true
   bind()
+  // Show the saved set immediately. Do not mount an editor against demo
+  // pixels or enable writes until the remembered folder has been checked.
+  connecting = !!client.root
   render()
+  if (connecting) {
+    try { await client.refresh(false) }
+    finally {
+      connecting = false
+      render()
+    }
+  }
 }
 guard(start)

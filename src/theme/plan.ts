@@ -5,7 +5,7 @@ import { styleDefaults, standardTheme, type ThemeSettings } from './settings.ts'
 import type { ThemeFile } from './materials.ts'
 import type { SharedEdit } from './package.ts'
 import type { Skin } from './index.ts'
-import { forFile } from './index.ts'
+import { forFile } from './material-index.ts'
 import { highlightDefaults, isStandardTrack, styleFor, studioTracksFor, type HighlightSettings, type Track } from '../highlight/settings.ts'
 
 export type HighlightFile = 'cooldown' | 'vitality'
