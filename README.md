@@ -19,13 +19,19 @@
 
 ## Что можно изменить
 
-Выберите модификацию, чтобы открыть инструкцию с примерами и списком затронутых файлов.
+Нажмите на значок, чтобы открыть редактор. Название ведёт к инструкции и списку файлов.
 
-| Бой и умения | Интерфейс | Иконки и эффекты |
-| :---: | :---: | :---: |
-| <img src="assets/mods/cooldown.png" width="44" height="44" alt=""><br>[Перезарядка умений](docs/studio.md#перезарядка-умений) | <img src="assets/mods/bars.png" width="44" height="44" alt=""><br>[Полоски HP / MP / CP / Опыт](docs/studio.md#полоски) | <img src="assets/mods/skill-icons.png" width="44" height="44" alt=""><br>[Иконки умений](docs/studio.md#иконки-умений) |
-| <img src="assets/mods/targets.png" width="44" height="44" alt=""><br>[Индикаторы цели](docs/studio.md#индикаторы-цели) | <img src="assets/mods/theme.png" width="44" height="44" alt=""><br>[Темы окон](docs/studio.md#темы-окон) | <img src="assets/mods/triggers.png" width="44" height="44" alt=""><br>[Триггеры](docs/studio.md#триггеры) |
-| <img src="assets/mods/highlights.png" width="44" height="44" alt=""><br>[Подсветка умений и зарядов](docs/studio.md#подсветка-умений-и-зарядов) | <img src="assets/mods/marker.png" width="44" height="44" alt=""><br>[Метка перемещения](docs/studio.md#метка-перемещения) | <img src="assets/mods/macros.png" width="44" height="44" alt=""><br>[Иконки макросов](docs/studio.md#иконки-макросов) |
+| Открыть | Что настроить |
+| :---: | --- |
+| <a href="https://dushnyj.github.io/ProAtHome/#cooldown"><img src="assets/mods/cooldown.png" width="36" height="36" alt="Открыть: Перезарядка умений"></a> | **[Перезарядка умений](docs/studio.md#перезарядка-умений)**<br>Форма индикатора, проценты и эффект готовности |
+| <a href="https://dushnyj.github.io/ProAtHome/#targets"><img src="assets/mods/targets.png" width="36" height="36" alt="Открыть: Индикаторы цели"></a> | **[Индикаторы цели](docs/studio.md#индикаторы-цели)**<br>Значки наведения, выбранной и доступной для атаки цели |
+| <a href="https://dushnyj.github.io/ProAtHome/#highlights"><img src="assets/mods/highlights.png" width="36" height="36" alt="Открыть: Подсветка умений и зарядов"></a> | **[Подсветка умений и зарядов](docs/studio.md#подсветка-умений-и-зарядов)**<br>Подсветка активных умений, автозаряды и вспышка при активации |
+| <a href="https://dushnyj.github.io/ProAtHome/#bars"><img src="assets/mods/bars.png" width="36" height="36" alt="Открыть: Полоски HP / MP / CP / Опыт"></a> | **[Полоски HP / MP / CP / Опыт](docs/studio.md#полоски)**<br>Цвет каждой шкалы, включая виталити, в разных окнах игры |
+| <a href="https://dushnyj.github.io/ProAtHome/#theme"><img src="assets/mods/theme.png" width="36" height="36" alt="Открыть: Темы окон"></a> | **[Темы окон](docs/studio.md#темы-окон)**<br>Радар, инвентарь, чат, кнопки и панели умений |
+| <a href="https://dushnyj.github.io/ProAtHome/#marker"><img src="assets/mods/marker.png" width="36" height="36" alt="Открыть: Метка перемещения"></a> | **[Метка перемещения](docs/studio.md#метка-перемещения)**<br>Кольцо, стрелки и волна в точке назначения |
+| <a href="https://dushnyj.github.io/ProAtHome/#skillIcons"><img src="assets/mods/skill-icons.png" width="36" height="36" alt="Открыть: Иконки умений"></a> | **[Иконки умений](docs/studio.md#иконки-умений)**<br>Свои изображения и общее оформление нескольких иконок |
+| <a href="https://dushnyj.github.io/ProAtHome/#triggers"><img src="assets/mods/triggers.png" width="36" height="36" alt="Открыть: Триггеры"></a> | **[Триггеры](docs/studio.md#триггеры)**<br>Перенос выбранных баффов в отдельную строку |
+| <a href="https://dushnyj.github.io/ProAtHome/#macros"><img src="assets/mods/macros.png" width="36" height="36" alt="Открыть: Иконки макросов"></a> | **[Иконки макросов](docs/studio.md#иконки-макросов)**<br>Замена значков по одному или целой серией |
 
 ## Первый набор
 
@@ -39,12 +45,10 @@
 
 ## Сохранение и возврат изменений
 
-| Что нужно сделать | Куда перейти |
-| --- | --- |
-| Перенести оформление в другой браузер | [Мои наборы](docs/studio.md#мои-наборы) → **Экспорт**. Затем импортируйте JSON на новом устройстве |
-| Убрать одну модификацию | Выключите её и нажмите **Применить**. Настройки остальных модификаций останутся в наборе |
-| Вернуть оформление после обновления клиента | [Проверить файлы и применить повторно](docs/studio.md#после-обновления-клиента) |
-| Отменить запись в клиент | [Восстановление](docs/studio.md#восстановление) — возврат файлов без удаления наборов |
+- **Перенести оформление.** В [Моих наборах](docs/studio.md#мои-наборы) выберите **Экспорт**. Затем импортируйте JSON в другом браузере.
+- **Убрать одну модификацию.** Выключите её и нажмите **Применить**. Настройки остальных модификаций останутся в наборе.
+- **Вернуть оформление после обновления клиента.** [Проверьте файлы и примените набор повторно](docs/studio.md#после-обновления-клиента).
+- **Отменить запись в клиент.** Откройте [Восстановление](docs/studio.md#восстановление), чтобы вернуть файлы без удаления наборов.
 
 ## Локальный запуск
 
