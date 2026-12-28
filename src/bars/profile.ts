@@ -4,7 +4,6 @@ import { groups, stats, type Group, type Stat } from './settings.ts'
 
 export const filename = 'L2UI_CT1.utx'
 export const originalHash = 'a54f5c63376cfc382d5576cf0ae865c5452da755a051eefdda486215aa46e82e'
-export const fileSize = 80837058
 export const heights = { main: 16, party: 8, compact: 8, pet: 4 } as const
 const prefixes = { main: 'Large_', party: '', compact: 'Small_', pet: 'Pet_' }
 const parts = ['left', 'center', 'right'] as const

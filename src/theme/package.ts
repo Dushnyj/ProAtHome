@@ -47,7 +47,6 @@ export function openShared(file: Exclude<ThemeFile, 'olympiad'>, input: Uint8Arr
   const highlights = file === 'vitality' ? openHighlights(file, input, pkg) : undefined
   const macros = file === 'vitality' ? openMacros(pkg, input) : undefined
   if (pure) {
-    if (!(input instanceof Uint8Array) || input.length !== pure.fileSize) throw invalid(name)
     pkg = openUtx(name, input)
     if (pkg.container !== 'GamekitData121' || pkg.version !== 123 || pkg.licensee !== 37) throw invalid(name)
   }
@@ -59,7 +58,9 @@ export function openShared(file: Exclude<ThemeFile, 'olympiad'>, input: Uint8Arr
   const skin = new Map<string, Uint8Array>()
   const mips = new Map<string, Uint8Array[]>()
   const rows = forFile(file).map(m => {
-    if (counts.get(m.path.toLowerCase()) !== 1) throw invalid(m.path)
+    const count = counts.get(m.path.toLowerCase())
+    if (!count) throw failure('Не найдена текстура: ' + m.path, 'Missing texture: ' + m.path)
+    if (count !== 1) throw failure('Повторяется путь текстуры: ' + m.path, 'Duplicate texture path: ' + m.path)
     const t = pkg.texture(m.path)
     const levels = t.levels
     if (!t.editable || t.format !== m.format || levels.length !== 1 + (m.mips?.length ?? 0) || t.emptyTailLevels ||

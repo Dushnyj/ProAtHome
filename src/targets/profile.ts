@@ -4,7 +4,6 @@ import { states, type State } from './settings.ts'
 
 export const filename = 'L2UI.utx'
 export const originalHash = 'b9b4e1640f5c1c75c3fab998448e2ef396258a05af1601ad36bfb76f41449739'
-export const fileSize = 10264993
 export const frameBytes = 32 * 32 * 4
 export const levelBytes = 1024
 

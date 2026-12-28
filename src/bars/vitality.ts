@@ -1,13 +1,13 @@
 import { openUtx, type UtxPackage } from 'utx-engine'
 import { failure } from '../messages.ts'
-import { demoVitality, filename, fileSize, vitalityTiles } from './vitality-render.ts'
+import { demoVitality, filename, vitalityTiles } from './vitality-render.ts'
 import type { Bar } from './settings.ts'
 
-export { filename, fileSize, originalHash, stockVitalityColor, demoVitality } from './vitality-render.ts'
+export { filename, originalHash, stockVitalityColor, demoVitality } from './vitality-render.ts'
 
 export function openVitality(input: Uint8Array, onOpen?: (pkg: UtxPackage) => void) {
-  if (!(input instanceof Uint8Array) || input.length !== fileSize) {
-    throw failure('Неверный размер patch.utx.', 'Invalid file size for patch.utx.')
+  if (!(input instanceof Uint8Array)) {
+    throw failure('Не удалось прочитать patch.utx.', 'Could not read patch.utx.')
   }
   const pkg = openUtx(filename, input)
   if (pkg.container !== 'GamekitData121' || pkg.version !== 123 || pkg.licensee !== 37) {

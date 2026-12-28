@@ -1,7 +1,27 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseTargets, standardTargets, states, targetDefaults, type Indicator } from '../src/targets/settings.ts'
-import { demoTarget } from '../src/targets/index.ts'
+import { openUtx } from 'utx-engine'
+import { gamePackage } from './fixture.ts'
+import { demoTarget, openTargets } from '../src/targets/index.ts'
+import { filename, paths } from '../src/targets/profile.ts'
+import { parseTargets, standardTargets, states, targetDefaults, untouchedTargets, type Indicator } from '../src/targets/settings.ts'
+
+test('target replacement follows the selected DXT5 level even when a new export moves all indicators', async () => {
+  const image = { width: 32, height: 32, rgba: new Uint8Array(32 * 32 * 4).fill(255) }
+  const icons = states.map(state => ({ path: paths[state], format: 'DXT5' as const, image }))
+  const input = gamePackage(filename, [{ path: 'Misc.Extra', format: 'RGBA8', image }, ...icons.reverse()])
+  const opened = openTargets(input)
+  const settings = { ...untouchedTargets, normal: { ...targetDefaults.normal, color: '#55FF00' } }
+  const result = await opened.build(settings)
+  const { offset, length } = openUtx(filename, input).texture(paths.normal).levels[0]!
+  assert.equal(input.length, result.length)
+  assert.notDeepEqual(input, result)
+  assert.deepEqual(result.subarray(0, offset), input.subarray(0, offset))
+  assert.deepEqual(result.subarray(offset + length), input.subarray(offset + length))
+  assert.deepEqual(openTargets(result).preview(null, 'normal'), opened.preview(settings, 'normal'))
+  assert.throws(() => openTargets(gamePackage(filename, icons.slice(1))), /Nwindow/)
+  assert.throws(() => openTargets(gamePackage(filename, [{ ...icons[0]!, mips: 2 }, ...icons.slice(1)])), /Nwindow/)
+})
 
 test('target settings are independent, strict, and use stock colors by default', () => {
   const clean = parseTargets(JSON.parse(JSON.stringify(targetDefaults)))

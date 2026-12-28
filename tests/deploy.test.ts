@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { inspect, apply, restore, undo, acceptBase, recover, archiveInterrupted, hasUnverifiedChanges, hasHistory, targets, bars, marker } from '../src/deploy/index.ts'
+import { inspect, apply, restore, undo, acceptBase, recover, archiveInterrupted, hasUnverifiedChanges, hasHistory, targets, bars, marker, community, tabs, chat, vitality } from '../src/deploy/index.ts'
+import { gameLimit } from '../src/deploy/storage.ts'
 import { barsProfile, markerProfile } from '../src/deploy/profiles.ts'
 import { errorText } from '../src/messages.ts'
 
@@ -14,6 +15,7 @@ const B = { name: 'Второй', settings: { percent: false } }
 // The selected file remains readable until close: FSA swaps in the staged data then.
 class Directory {
   files = new Map([[path, bytes(1)]])
+  oversized = new Set<string>()
   folders = new Set(['SysTextures'])
   lookups = new Set<string>()
   commits: string[] = []
@@ -48,6 +50,7 @@ class Directory {
           kind: 'file',
           async getFile() {
             if (!owner.files.has(key)) missing()
+            if (owner.oversized.has(key)) return { name, size: gameLimit + 1 }
             return new File([owner.files.get(key)!], name)
           },
           async createWritable() {
@@ -395,13 +398,12 @@ test('mismatched backup readback prevents opening a game writer', async () => {
 const uiPath = 'SysTextures/L2UI.utx'
 const uiJournal = '_ProAtHome/targets.json'
 const uiBackup = (hash: string) => '_ProAtHome/backups/targets/' + hash + '.bin'
-const uiBytes = (n: number) => new Uint8Array(10_264_993).fill(n)
+const uiBytes = (n: number) => new Uint8Array(256).fill(n)
 
-test('movement marker is lazy, pins its own UTX size and cannot reuse a cooldown journal or authorization', async () => {
+test('movement marker is lazy and cannot reuse a cooldown journal or authorization', async () => {
   const d = new Directory()
   const expected = 'SysTextures/GamekitEffectsTextures.utx'
   assert.equal(markerProfile.filename, 'GamekitEffectsTextures.utx')
-  assert.equal(markerProfile.fileSize, 106_868_010)
   assert.equal(markerProfile.namespace, 'marker')
   assert.equal(markerProfile.journalVersion, 2)
   const unrelated = await apply(d.root, await inspect(d.root), bytes(2), A)
@@ -414,7 +416,7 @@ test('movement marker is lazy, pins its own UTX size and cannot reuse a cooldown
   assert.deepEqual([...d.lookups], ['_ProAtHome', '_ProAtHome/marker.json'])
   await assert.rejects(marker.inspect(d.root), /GamekitEffectsTextures\.utx/)
   d.files.set(expected, bytes(4))
-  await assert.rejects(marker.inspect(d.root), /размер/)
+  assert.equal((await marker.inspect(d.root)).state, 'unknown')
   d.files.set('_ProAtHome/marker.json', d.files.get(journal)!)
   await assert.rejects(marker.hasUnverifiedChanges(d.root), /marker\.json/)
   assert(!d.lookups.has(path))
@@ -425,7 +427,6 @@ test('bars cannot inspect a different resource, reuse its approval or accept its
   const d = new Directory()
   const expected = 'SysTextures/L2UI_CT1.utx'
   assert.equal(barsProfile.filename, 'L2UI_CT1.utx')
-  assert.equal(barsProfile.fileSize, 80_837_058)
   assert.equal(barsProfile.namespace, 'bars')
   const first = await apply(d.root, await inspect(d.root), bytes(2), A)
   const before = d.commits.length
@@ -435,7 +436,7 @@ test('bars cannot inspect a different resource, reuse its approval or accept its
   await assert.rejects(bars.inspect(d.root), (e: unknown) =>
     errorText(e, 'en').includes(expected) && errorText(e, 'ru').includes(expected))
   d.files.set(expected, bytes(4))
-  await assert.rejects(bars.inspect(d.root), /размер/)
+  assert.equal((await bars.inspect(d.root)).state, 'unknown')
   const ownLog = '_ProAtHome/bars.json'
   assert.deepEqual([...d.lookups].sort(), ['SysTextures', expected, '_ProAtHome', ownLog].sort())
   d.files.set(ownLog, d.files.get(journal)!)
@@ -443,17 +444,47 @@ test('bars cannot inspect a different resource, reuse its approval or accept its
   assert.equal(d.commits.length, before)
 })
 
-test('target inspection reads only L2UI and rejects a missing or wrong-size file before creating anything', async () => {
+test('target inspection rejects a missing or oversized file before loading bytes or creating anything', async () => {
   const d = new Directory()
   await assert.rejects(targets.inspect(d.root), (e: unknown) =>
     errorText(e, 'en').includes('SysTextures/L2UI.utx') && errorText(e, 'ru').includes('SysTextures/L2UI.utx'))
   d.files.set(uiPath, bytes(4))
+  d.oversized.add(uiPath)
   await assert.rejects(targets.inspect(d.root), (e: unknown) =>
-    errorText(e, 'en').includes('L2UI.utx') && errorText(e, 'ru').includes('L2UI.utx'))
+    errorText(e, 'en').includes('File too large: L2UI.utx') && errorText(e, 'ru').includes('L2UI.utx'))
   assert.deepEqual([...d.lookups].sort(), ['SysTextures', uiPath, '_ProAtHome'].sort())
   assert.equal(d.commits.length, 0)
   assert(!d.folders.has('_ProAtHome'))
 })
+
+// Storage tracks observed bytes, not any one client release. The package readers
+// separately verify format, textures and MIP chains before a build is offered.
+for (const [file, ops] of [
+  ['L2UI_SCRYDE.utx', community], ['ScrydeUI_S.utx', tabs], ['L2UI_CH3.utx', chat],
+  ['L2UI_CT1.utx', bars], ['L2UI.utx', targets], ['patch.utx', vitality],
+  ['GamekitEffectsTextures.utx', marker],
+] as const) {
+  test(file + ': a launcher update starts a new backup chain and invalidates old approvals', async () => {
+    const d = new Directory()
+    const key = 'SysTextures/' + file
+    d.files.set(key, uiBytes(1))
+    const first = await ops.apply(d.root, await ops.inspect(d.root), uiBytes(2), A)
+    const update = new Uint8Array(384).fill(3)
+    d.files.set(key, update)
+    const count = d.commits.length
+    await assert.rejects(ops.restore(d.root, first))
+    const candidate = await ops.inspect(d.root)
+    assert.equal(candidate.state, 'conflict')
+    assert.deepEqual(candidate.base, update)
+    assert(!candidate.canRestore && !candidate.canUndo)
+    await assert.rejects(ops.apply(d.root, candidate, uiBytes(2), B), /Размер сборки/)
+    assert.equal(d.commits.length, count)
+    const applied = await ops.apply(d.root, candidate, new Uint8Array(384).fill(4), B)
+    assert.equal(applied.baseHash, candidate.currentHash)
+    await ops.restore(d.root, applied)
+    assert.deepEqual(d.files.get(key), update)
+  })
+}
 
 test('targets and cooldown have independent journals, confirmations and backup namespaces', async () => {
   const d = new Directory(), root = d.root
@@ -499,7 +530,7 @@ test('targets and cooldown have independent journals, confirmations and backup n
   assert.equal(d.files.get(uiPath)?.[0], 2)
   const savedBase = d.files.get(uiBackup(base.baseHash))!
   d.files.set(uiBackup(base.baseHash), bytes(1))
-  await assert.rejects(targets.restore(root, installed), /размер/)
+  await assert.rejects(targets.restore(root, installed), /Резервная копия/)
   assert.equal(d.commits.filter(k => k === uiPath).length, 1)
   d.files.set(uiBackup(base.baseHash), savedBase)
   const reset = await targets.restore(root, installed)

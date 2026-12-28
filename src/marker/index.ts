@@ -3,11 +3,11 @@ import { openUtx } from 'utx-engine'
 import { decode, encodeChanges, readLevel, writeLevel } from 'utx-engine/native'
 import reference from '../../assets/marker/standard.json' with { type: 'json' }
 import { failure } from '../messages.ts'
-import { fileSize, filename, levelSize, manifest, markerSide, pixelBytes } from './profile.ts'
+import { filename, levelSize, manifest, markerSide, pixelBytes } from './profile.ts'
 import { markerParts, parseMarker, standardMarker, type MarkerPart, type MarkerSettings } from './settings.ts'
 import { paintMarker } from './render.ts'
 
-export { filename, fileSize, originalHash } from './profile.ts'
+export { filename, originalHash } from './profile.ts'
 export { markerDefaults, parseMarker, type MarkerSettings } from './settings.ts'
 
 const invalid = () => failure('Не удалось проверить уровни метки перемещения.', 'Could not verify the movement marker mip levels.')
@@ -96,9 +96,7 @@ export function matchesMarker(native: Uint8Array, settings: MarkerSettings) {
 }
 
 function inspect(bytes: Uint8Array) {
-  if (bytes.length !== fileSize) throw failure('Неверный размер ' + filename + '.', 'Invalid size for ' + filename + '.')
-  const spans = manifest(openUtx(filename, bytes))
-  if (spans.length !== reference.offsets.length || spans.some((s, i) => s.offset !== reference.offsets[i])) throw invalid()
+  const spans = manifest(openUtx(filename, bytes), bytes.length)
   const native = new Uint8Array(reference.size)
   let offset = 0
   for (const span of spans) {
@@ -110,7 +108,7 @@ function inspect(bytes: Uint8Array) {
 
 export function openMarker(input: Uint8Array) {
   // Retain a snapshot, never a view into a caller-owned mutable buffer.
-  if (!(input instanceof Uint8Array) || input.length !== fileSize) throw invalid()
+  if (!(input instanceof Uint8Array)) throw invalid()
   const source = new Uint8Array(input)
   const { native, spans } = inspect(source)
   function build(settings: MarkerSettings) {

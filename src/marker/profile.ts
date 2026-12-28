@@ -1,10 +1,10 @@
 import type { UtxPackage } from 'utx-engine'
+import { FILE_FOOTER_BYTES, FILE_PREFIX_BYTES } from 'utx-engine/native'
 import { failure } from '../messages.ts'
 import { markerParts, type MarkerPart } from './settings.ts'
 
 export const filename = 'GamekitEffectsTextures.utx'
 export const originalHash = '024087252404292304eaa7af1fd5545be125d3c275d15b1ad57715cbad66ecfa'
-export const fileSize = 106868010
 export const markerSide = (part: MarkerPart) => part === 'ring' ? 512 : 256
 export const pixelBytes = markerParts.reduce((n, k) => n + markerSide(k) ** 2 * 4, 0)
 export const paths: Record<MarkerPart, string> = {
@@ -12,9 +12,9 @@ export const paths: Record<MarkerPart, string> = {
 }
 export const levelSize = (side: number) => Math.ceil(side / 4) ** 2 * 8
 
-// Resolve object names instead of assuming absolute offsets, even for this
-// particular build. Refuse aliases, incomplete mip chains and overlapping spans.
-export function manifest(pkg: UtxPackage) {
+// The directory can move when the client adds unrelated effects. Bind each
+// level by texture path and mip index, never by its position in the stock file.
+export function manifest(pkg: UtxPackage, byteLength: number) {
   const invalid = () => failure('Несовместимая структура метки в ' + filename + '.', 'Unsupported movement marker layout in ' + filename + '.')
   if (pkg.container !== 'GamekitData121' || pkg.version !== 123 || pkg.licensee !== 37) throw invalid()
   const chain = markerParts.flatMap(part => {
@@ -26,7 +26,8 @@ export function manifest(pkg: UtxPackage) {
     return m.levels.map((l, level) => {
       const size = side >> level
       if (l.width !== size || l.height !== size || l.length !== levelSize(size) ||
-          l.offset < 64 || l.offset + l.length > fileSize) throw invalid()
+          !Number.isSafeInteger(l.offset) || l.offset < FILE_PREFIX_BYTES + 64 ||
+          l.offset + l.length > byteLength - FILE_FOOTER_BYTES) throw invalid()
       return { part, level, path: m.path, ...l }
     })
   })

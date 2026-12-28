@@ -2,11 +2,11 @@
 // from a set, layout field, imported HTML or the package's own directory.
 export const extraProfiles = {
   community: {
-    filename: 'L2UI_SCRYDE.utx', fileSize: 132_875_481,
+    filename: 'L2UI_SCRYDE.utx',
     originalHash: '24250935c792b6a03dd671ec0f10c1c87aff83dbdab54e018e496b117453e3e3',
   },
   tabs: {
-    filename: 'ScrydeUI_S.utx', fileSize: 22_217_816,
+    filename: 'ScrydeUI_S.utx',
     originalHash: '42ce02d56271ade99b9da06123be5f516d32a17dfabdc0c54fac54fd86a6c430',
   },
   olympiad: {

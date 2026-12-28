@@ -1,17 +1,17 @@
 import { openUtx, type UtxPackage } from 'utx-engine'
 import { failure } from '../messages.ts'
-import { filename, fileSize, readBars, strips } from './profile.ts'
+import { filename, readBars, strips } from './profile.ts'
 import { demoBars } from './render.ts'
 import type { BarsSettings } from './settings.ts'
 
 export { demoBars } from './render.ts'
 
 export function openBars(input: Uint8Array, onOpen?: (pkg: UtxPackage) => void) {
-  if (!(input instanceof Uint8Array) || input.length !== fileSize) {
-    throw failure('Неверный размер L2UI_CT1.utx.', 'Invalid file size for L2UI_CT1.utx.')
+  if (!(input instanceof Uint8Array)) {
+    throw failure('Не удалось прочитать L2UI_CT1.utx.', 'Could not read L2UI_CT1.utx.')
   }
   // The SDK owns a private snapshot. Retain only the 36 decoded tiles for
-  // instant comparison; the rest of the 80 MB package stays in the SDK.
+  // instant comparison; the rest of the package stays in the SDK.
   const pkg = openUtx(filename, input)
   const installed = readBars(pkg)
   const standard = demoBars(null).every((v, i) => v === installed[i])

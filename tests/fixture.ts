@@ -1,5 +1,20 @@
-// Small independently assembled Unreal package. No game assets or production serializers.
 import { Buffer } from 'node:buffer'
+import { createUtx, type TextureSource } from 'utx-engine'
+
+// Synthetic client package for integration tests. No game files on disk.
+export function gamePackage(filename: string, textures: readonly TextureSource[]): Uint8Array<ArrayBuffer> {
+  const { bytes } = createUtx(filename, textures)
+  const key = [...filename.toLowerCase()].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) & 255
+  // The SDK's standalone Unreal trailer and the test client's opaque footer
+  // are mutually exclusive. Neither contributes to object offsets.
+  const trailer = Buffer.from('\x0cSafePackage\0', 'ascii')
+  if (!trailer.equals(bytes.subarray(-trailer.length))) throw Error('Unexpected SDK package trailer')
+  return new Uint8Array(Buffer.concat([
+    Buffer.from('GamekitData121', 'utf16le'),
+    bytes.subarray(0, -trailer.length).map(byte => byte ^ key),
+    Buffer.alloc(20, 0x5a),
+  ]))
+}
 
 const i32 = (n: number) => {
   const b = Buffer.alloc(4)
@@ -9,6 +24,7 @@ const i32 = (n: number) => {
 const compact = (n: number) => n < 64 ? [n] : [64 | (n & 63), n >> 6]
 const ascii = (s: string) => [s.length + 1, ...Buffer.from(s, 'ascii'), 0]
 
+// Independent small Unreal package used by low-level parser tests.
 export function fixture() {
   const filename = 'Sample.utx'
   const names = ['None', 'Core', 'Class', 'Package', 'Engine', 'Texture', 'Group', 'Tile',

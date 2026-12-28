@@ -1,4 +1,5 @@
 import type * as deploy from '../deploy/index.ts'
+import { gameLimit } from '../deploy/storage.ts'
 import type { Snapshot, Store } from '../sets/index.ts'
 import { snapshot } from '../sets/index.ts'
 import type { Engine } from './engine.ts'
@@ -203,7 +204,7 @@ export class Client {
   }
   async file(file: File, preferred?: Mod) {
     const resource = this.resources.find(r => r.filename.toLowerCase() === file.name.toLowerCase())
-    if (!resource || file.size > 192 * 1024 * 1024) throw failure(
+    if (!resource || file.size > gameLimit) throw failure(
       'Выберите поддерживаемый пакет UTX или ui.ugx под исходным именем, до 192 МиБ.',
       'Select a supported UTX package or ui.ugx with its original name, up to 192 MiB.')
     await this.run(tr('Проверка файла…', 'Checking file…'), async () => {

@@ -5,7 +5,9 @@ export { digest } from './files.ts'
 
 // File names never come from the user's set, from an object name or a journal path.
 const folder = '_ProAtHome'
-const gameLimit = 192 * 1024 * 1024
+// This is an allocation limit, not a package version check. Only the format
+// reader can decide if a client update preserved the required textures.
+export const gameLimit = 192 * 1024 * 1024
 // patch.utx can carry 114 re-editable 32px icons (up to ~1.3 MiB per
 // snapshot). Allow room for their history without relaxing other profiles.
 export const journalLimit = (profile: Profile) => (profile === vitalityProfile ? 32 : 8) * 1024 * 1024
@@ -16,10 +18,8 @@ export const staleError = () => failure(
   'Файл или журнал изменился. Обновите состояние папки и проверьте результат.',
   'The file or journal has changed. Refresh the folder and check the result.')
 
-async function read(handle: FileSystemFileHandle, limit: number, expectedSize?: number) {
+async function read(handle: FileSystemFileHandle, limit: number) {
   const file = await handle.getFile()
-  if (expectedSize !== undefined && file.size !== expectedSize) throw failure(
-    'Неверный размер файла: ' + file.name, 'Invalid file size: ' + file.name)
   if (file.size > limit) throw failure('Слишком большой файл: ' + file.name, 'File too large: ' + file.name)
   const bytes = new Uint8Array(await file.arrayBuffer())
   return { bytes, hash: await digest(bytes) }
@@ -32,7 +32,7 @@ async function game(root: Root, profile: Profile) {
 
 export async function readGame(root: Root, profile: Profile) {
   try {
-    return await read(await game(root, profile), gameLimit, profile.fileSize)
+    return await read(await game(root, profile), gameLimit)
   } catch (error) {
     if (missing(error)) throw failure(
       'Не найден SysTextures/' + profile.filename + ' в выбранной папке.',
@@ -85,7 +85,7 @@ async function backupFile(root: Root, hash: string, create: boolean, profile: Pr
 
 export async function readBackup(root: Root, hash: string, profile: Profile = cooldownProfile) {
   try {
-    const copy = await read(await backupFile(root, hash, false, profile), gameLimit, profile.fileSize)
+    const copy = await read(await backupFile(root, hash, false, profile), gameLimit)
     if (copy.hash === hash) return copy.bytes
   } catch (error) {
     if (!missing(error)) throw error

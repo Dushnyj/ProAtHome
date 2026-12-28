@@ -1,9 +1,56 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { openUtx } from 'utx-engine'
+import { gamePackage } from './fixture.ts'
 import { demoBars, openBars } from '../src/bars/index.ts'
-import { frameBytes, heights, strips } from '../src/bars/profile.ts'
+import { filename, frameBytes, heights, readBars, strips } from '../src/bars/profile.ts'
+import { demoVitality, filename as patch, openVitality } from '../src/bars/vitality.ts'
+import { vitalityTiles } from '../src/bars/vitality-render.ts'
 import { stockColor } from '../src/bars/render.ts'
 import { barDefaults, barsDefaults, effectiveBar, groups, parseBars, standardBars, stats } from '../src/bars/settings.ts'
+
+test('gauge layout follows texture paths and rejects missing and ambiguous strips', () => {
+  const stock = demoBars(null)
+  const textures = strips.map(({ path, width, height, offset, length }) => ({
+    path, format: 'RGBA8' as const, image: { width, height, rgba: stock.subarray(offset, offset + length) },
+  })).reverse()
+  // createUtx writes 123/37. Exercise the tile reader with the CT1 profile,
+  // but make sure the unmodified version doesn't pass the real entry point.
+  const input = gamePackage(filename, textures)
+  assert.throws(() => openBars(input), /L2UI_CT1/)
+  const pkg = { ...openUtx(filename, input), version: 125, licensee: 38 }
+  assert.deepEqual(readBars(pkg), stock)
+  assert.throws(() => readBars({ ...pkg, textures: pkg.textures.slice(1) }), /Gauge_DF_/)
+  assert.throws(() => readBars({ ...pkg, textures: [...pkg.textures, pkg.textures[0]!] }), /Gauge_DF_/)
+})
+
+test('vitality on a resized patch preserves read-only backgrounds and unrelated exports', async () => {
+  const stock = demoVitality(null)
+  const tiles = vitalityTiles.map(({ path, side, offset }) => ({
+    path, format: 'RGBA8' as const,
+    image: { width: side, height: side, rgba: stock.subarray(offset, offset + side * side * 4) },
+  }))
+  const other = {
+    path: 'Misc.Extra', format: 'RGBA8' as const,
+    image: { width: 8, height: 8, rgba: new Uint8Array(256).fill(127) },
+  }
+  const input = gamePackage(patch, [other, ...tiles])
+  const opened = openVitality(input)
+  const settings = { ...barDefaults, color: '#CC00DD' }
+  const result = await opened.build(settings)
+  assert.equal(result.length, input.length)
+  assert.notDeepEqual(result, input)
+  assert.deepEqual(openVitality(result).preview(null), opened.preview(settings))
+  const copy = result.slice()
+  const pkg = openUtx(patch, input)
+  for (const { path, writable } of vitalityTiles) if (writable) {
+    const { offset, length } = pkg.texture(path).levels[0]!
+    copy.set(input.subarray(offset, offset + length), offset)
+  }
+  assert.deepEqual(copy, input)
+  assert.throws(() => openVitality(gamePackage(patch, tiles.slice(1))), /StatusWnd/)
+  assert.throws(() => openVitality(gamePackage(patch, [{ ...tiles[0]!, format: 'DXT5' }, ...tiles.slice(1)])), /StatusWnd/)
+})
 
 test('gauge settings: canonical shape, complete, strict own properties, no getters', () => {
   const clean = structuredClone(barsDefaults)

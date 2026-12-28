@@ -4,7 +4,6 @@ import { failure } from '../messages.ts'
 import { parseBar, standardBar, type Bar } from './settings.ts'
 
 export const filename = 'patch.utx'
-export const fileSize = 45_870_367
 export const originalHash = '776639fef7b1c726e11e703c2733b8f2de17f5289fd6ec8b4bb99cd29d85ef13'
 
 // Packed RGBA frame: three 4x4 fills, five 16x16 level indicators and

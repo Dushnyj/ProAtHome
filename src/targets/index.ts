@@ -2,7 +2,7 @@ import { unzlibSync } from 'fflate'
 import { openUtx, type TextureEdit, type UtxPackage } from 'utx-engine'
 import profile from '../../assets/targets/standard.json' with { type: 'json' }
 import { failure } from '../messages.ts'
-import { filename, fileSize, frameBytes, levelBytes, manifest, originalHash, paths } from './profile.ts'
+import { filename, frameBytes, levelBytes, manifest, originalHash, paths } from './profile.ts'
 import { parseTargets, standardIndicator, states, untouchedIndicator, type State, type TargetSettings } from './settings.ts'
 import { render } from './render.ts'
 
@@ -53,8 +53,8 @@ function preserveCutout(rgba: Uint8Array) {
 }
 
 export function openTargets(input: Uint8Array, take?: (pkg: UtxPackage) => void) {
-  if (!(input instanceof Uint8Array) || input.length !== fileSize) {
-    throw failure('Неверный размер L2UI.utx.', 'Invalid file size for L2UI.utx.')
+  if (!(input instanceof Uint8Array)) {
+    throw failure('Не удалось прочитать L2UI.utx.', 'Could not read L2UI.utx.')
   }
   const source = new Uint8Array(input)
   const incoming = openUtx(filename, source)
