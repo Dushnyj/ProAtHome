@@ -7,7 +7,7 @@ import {
   checkpoint, create, current, duplicate, edit, editTargets, exportSet, fresh, importSet, MAX_SET_BYTES,
   parseSnapshot, recover, remove, rename, restore, select, snapshot, type Library,
 } from '../src/sets/index.ts'
-import { parseLibrary } from '../src/sets/library.ts'
+import { parseLibrary, version as setVersion } from '../src/sets/library.ts'
 import { readLibraryRow } from '../src/sets/store.ts'
 import { barsDefaults } from '../src/bars/settings.ts'
 import { defaults, parseSettings, type Settings } from '../src/cooldown/settings.ts'
@@ -78,7 +78,7 @@ test('schema 2 upgrades every set and version once without rerunning the demo mi
   const raw = { schema: 2, revision: 'old', library: oldLibrary(lib) }
   const writes = new Map<string, unknown>()
   const migrated = readLibraryRow(structuredClone(raw), (k, value) => writes.set(k, structuredClone(value)))
-  assert.equal(migrated.schema, 16)
+  assert.equal(migrated.schema, setVersion + 1)
   assert.notEqual(migrated.revision, raw.revision)
   assert.deepEqual([...writes.keys()], ['library'])
   assert.deepEqual(migrated.library, lib)
@@ -103,9 +103,10 @@ test('v1 settings, portable files and journal snapshots gain only the five new d
   assert.deepEqual(imported.settings, expected)
   assert.equal(imported.enabled, true)
   assert.deepEqual(JSON.parse(exportSet(imported)), {
-    ...file, version: 15, settings: expected, targets: untouchedTargets, targetsEnabled: false,
+    ...file, version: setVersion, settings: expected, targets: untouchedTargets, targetsEnabled: false,
     bars: barsDefaults, barsEnabled: false, theme: themeDefaults, themeEnabled: false,
     marker: markerDefaults, markerEnabled: false, highlights: highlightDefaults, highlightsEnabled: false, skillIcons: { skills: [], talents: [] }, skillIconsEnabled: false, macros: { slots: [] }, macrosEnabled: false, triggers: [], triggersEnabled: false,
+    systemMessages: { preset: 'standard' }, systemMessagesEnabled: false,
   })
   const saved = { id: imported.id, name: imported.name, settings: old, enabled: true }
   const before = JSON.stringify(saved)
@@ -121,7 +122,7 @@ test('schema 3 and v2 portable and applied sets migrate without changing any pri
   const raw = { schema: 3, revision: 'previous', library: oldLibrary(lib, s => s) }
   const writes = new Map<string, unknown>()
   const next = readLibraryRow(structuredClone(raw), (k, v) => writes.set(k, structuredClone(v)))
-  assert.equal(next.schema, 16)
+  assert.equal(next.schema, setVersion + 1)
   assert.notEqual(next.revision, raw.revision)
   assert.deepEqual([...writes.keys()], ['library'])
   assert.deepEqual(next.library, lib)
@@ -233,7 +234,7 @@ test('missing or malformed target data cannot downgrade a current set, history e
   const applied = snapshot(set)
   const noWrite = () => assert.fail('Do not overwrite a corrupt row')
   const old = oldLibrary(lib, s => s)
-  assert.throws(() => readLibraryRow({ revision: 'before', schema: 16, library: old }, noWrite))
+  assert.throws(() => readLibraryRow({ revision: 'before', schema: setVersion + 1, library: old }, noWrite))
   assert.throws(() => readLibraryRow({ revision: 'before', schema: 3, library: lib }, noWrite))
   assert.throws(() => importSet(lib, JSON.stringify({ ...file, version: 2 })))
   assert.throws(() => parseSnapshot({ ...applied, version: 2 }))
@@ -243,7 +244,7 @@ test('missing or malformed target data cannot downgrade a current set, history e
     assert.throws(() => importSet(lib, JSON.stringify({ ...file, ...bad })))
     assert.throws(() => parseSnapshot({ ...applied, ...bad }))
     const history = [{ ...set.history[0], ...bad }]
-    assert.throws(() => readLibraryRow({ revision: 'a', schema: 16,
+    assert.throws(() => readLibraryRow({ revision: 'a', schema: setVersion + 1,
       library: { ...lib, sets: [{ ...set, history }] } }, noWrite))
   }
   assert.throws(() => editTargets(lib, invalid))
@@ -260,7 +261,7 @@ test('horizon and shutter settings round-trip independently of contour width, in
     const lib = create(fresh(), 'Пример', config, true)
     const source = current(lib)
     const data = JSON.parse(exportSet(source))
-    assert.equal(data.version, 15)
+    assert.equal(data.version, setVersion)
     assert.deepEqual(data.settings, config)
     assert.deepEqual(current(importSet(lib, JSON.stringify(data))).settings, config)
     assert.deepEqual(current(recover(lib, snapshot(source))).settings, config)
@@ -276,7 +277,7 @@ test('versions are binding for imports, snapshots and browser rows including his
   const applied = snapshot(set)
   const legacy = oldSettings(defaults)
   const noWrite = () => assert.fail('Do not overwrite a corrupt or unsupported row')
-  const row = { schema: 16, revision: 'current', library: lib }
+  const row = { schema: setVersion + 1, revision: 'current', library: lib }
   const missing = { ...defaults } as Partial<Settings>
   delete missing.lineGlow
   for (const settings of [legacy, missing, { ...defaults, lineWidth: 4 }]) {
@@ -287,7 +288,7 @@ test('versions are binding for imports, snapshots and browser rows including his
     assert.throws(() => readLibraryRow({ ...row, library: { ...lib, sets: [{ ...set, history }] } }, noWrite))
   }
   assert.throws(() => readLibraryRow({ ...row, schema: 2 }, noWrite))
-  assert.throws(() => parseSnapshot({ ...applied, version: 16 }))
+  assert.throws(() => parseSnapshot({ ...applied, version: setVersion + 1 }))
   const { id, name, enabled } = applied
   for (const settings of [defaults, { ...legacy, style: 'horizon' }, { ...legacy, style: 'shutter' },
     { ...legacy, lineColor: '#00CAFE' }, { ...legacy, fade: 1 }]) {
@@ -334,9 +335,9 @@ test('sets keep independent edits, selection, names and immutable applied snapsh
   assert.equal(current(select(edited, first.id)), first)
   assert.equal(current(copy).history.length, 0)
   assert.deepEqual(Object.keys(applied).sort(), [
-    'bars', 'barsEnabled', 'enabled', 'highlights', 'highlightsEnabled', 'id', 'macros', 'macrosEnabled', 'marker', 'markerEnabled', 'name', 'settings', 'skillIcons', 'skillIconsEnabled', 'targets', 'targetsEnabled', 'theme', 'themeEnabled', 'triggers', 'triggersEnabled', 'version',
+    'bars', 'barsEnabled', 'enabled', 'highlights', 'highlightsEnabled', 'id', 'macros', 'macrosEnabled', 'marker', 'markerEnabled', 'name', 'settings', 'skillIcons', 'skillIconsEnabled', 'systemMessages', 'systemMessagesEnabled', 'targets', 'targetsEnabled', 'theme', 'themeEnabled', 'triggers', 'triggersEnabled', 'version',
   ])
-  assert.equal(applied.version, 15)
+  assert.equal(applied.version, 17)
   assert.deepEqual(parseSnapshot(applied), applied)
   const named = rename(edited, edited.active, '  PvP  ')
   assert.equal(current(named).name, 'PvP')
@@ -378,9 +379,10 @@ test('a set file contains no local IDs, history or game data, imports as a fresh
   const outfit = current(modified)
   const json = exportSet(outfit)
   assert.deepEqual(JSON.parse(json), {
-    format: 'pro-at-home/set', version: 15, name: outfit.name, settings: outfit.settings, enabled: true,
+    format: 'pro-at-home/set', version: setVersion, name: outfit.name, settings: outfit.settings, enabled: true,
     targets: untouchedTargets, targetsEnabled: false, bars: barsDefaults, barsEnabled: false, theme: themeDefaults, themeEnabled: false,
     marker: markerDefaults, markerEnabled: false, highlights: highlightDefaults, highlightsEnabled: false, skillIcons: { skills: [], talents: [] }, skillIconsEnabled: false, macros: { slots: [] }, macrosEnabled: false, triggers: [], triggersEnabled: false,
+    systemMessages: { preset: 'standard' }, systemMessagesEnabled: false,
   })
   const imported = importSet(modified, json)
   assert.equal(imported.sets.length, 2)
@@ -416,7 +418,7 @@ test('rejects untrusted set files and snapshots without changing the user librar
     '', '{', '[]', 'null', ' '.repeat(MAX_SET_BYTES) + JSON.stringify(file), 'Ж'.repeat(MAX_SET_BYTES / 2 + 1),
     JSON.stringify({ ...file, settings: { ...good.settings, fontSize: -1 } }),
     JSON.stringify({ ...file, settings: { ...good.settings, filename: 'file.utx' } }),
-    JSON.stringify({ ...file, path: '../file.utx' }), JSON.stringify({ ...file, version: 16 }),
+    JSON.stringify({ ...file, path: '../file.utx' }), JSON.stringify({ ...file, version: setVersion + 1 }),
     JSON.stringify({ ...file, format: 'other' }), JSON.stringify({ ...file, enabled: 1 }),
     JSON.stringify({ ...file, ['__proto__']: {} }),
   ]) assert.throws(() => importSet(lib, raw))

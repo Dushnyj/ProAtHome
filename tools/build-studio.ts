@@ -76,8 +76,9 @@ const main = await bundle('main.ts', {
   SKILL_ICONS_ICON: await modIcon('skill-icons'),
   TRIGGERS_ICON: await modIcon('triggers'),
   MACROS_ICON: await modIcon('macros'),
+  SYSTEM_MESSAGES_ICON: await modIcon('system-messages'),
 })
-const style = (await Promise.all(['style', 'game-pixels', 'targets', 'bars', 'theme', 'marker', 'highlights','skill-icons','icon-tree','icon-designer','icon-batch','macros','triggers','trigger-hud'].map(name =>
+const style = (await Promise.all(['style', 'game-pixels', 'targets', 'bars', 'theme', 'marker', 'highlights','skill-icons','icon-tree','icon-designer','icon-batch','macros','triggers','trigger-hud','system-messages'].map(name =>
   readFile('src/studio/' + name + '.css', 'utf8')))).join('\n')
 const template = await readFile('src/studio/index.html', 'utf8')
 const logo = await svg('assets/mooncat.svg')

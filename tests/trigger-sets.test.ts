@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { version as setVersion } from '../src/sets/library.ts'
 import { readJournal, snapshotOf } from '../src/deploy/journal.ts'
 import { digest } from '../src/deploy/storage.ts'
 import { vitalityProfile } from '../src/deploy/profiles.ts'
@@ -16,21 +17,23 @@ const noWrite = () => assert.fail('Unexpected library write')
 test('v14 migration preserves macros and history, adds disabled trigger choices exactly once', () => {
   const start = fresh()
   const lib = edit(start, current(start).settings, true)
-  const { id, name, history, updated, triggers, triggersEnabled, ...config } = current(lib)
-  const { triggers: _t, triggersEnabled: _on, ...prev } = history[0]!
+  const { id, name, history, updated, triggers, triggersEnabled,
+    systemMessages, systemMessagesEnabled, ...config } = current(lib)
+  const { triggers: _t, triggersEnabled: _on,
+    systemMessages: _previousMessages, systemMessagesEnabled: _previousMessagesOn, ...prev } = history[0]!
   assert.deepEqual({ triggers, triggersEnabled }, empty)
   const raw = { schema: 15, revision: 'v14', library: { active: id, sets: [{ id, name, updated, ...config, history: [prev] }] } }
   const original = structuredClone(raw)
   const writes: unknown[] = []
   const next = readLibraryRow(raw, (key, value) => { assert.equal(key, 'library'); writes.push(value) })
-  assert.equal(next.schema, 16)
+  assert.equal(next.schema, setVersion + 1)
   assert.notEqual(next.revision, raw.revision)
   assert.deepEqual(raw, original)
   assert.deepEqual(next.library, lib)
   assert.deepEqual(writes, [next])
   assert.deepEqual(readLibraryRow(structuredClone(next), noWrite), next)
   const prior = { version: 14, id, name, ...config }
-  assert.deepEqual(parseSnapshot(prior), { ...prior, version: 15, ...empty })
+  assert.deepEqual(parseSnapshot(prior), { ...prior, version: setVersion, ...empty, systemMessages, systemMessagesEnabled })
   assert.deepEqual(snapshotOf(prior), prior)
   const portable = { format: 'pro-at-home/set', version: 14, name, ...config }
   assert.deepEqual(current(importSet(lib, JSON.stringify(portable))).triggers, [])
@@ -61,7 +64,7 @@ test('trigger edits do not leak through mutable drafts, order changes, disabled 
   }
   assert(current(restore(off, item.id, 0)).triggersEnabled)
   assert.deepEqual(current(restore(off, item.id, 1)).triggers, [])
-  assert.deepEqual(readLibraryRow({ schema: 16, revision:'stored', library:structuredClone(off) }, noWrite).library, off)
+  assert.deepEqual(readLibraryRow({ schema: setVersion + 1, revision:'stored', library:structuredClone(off) }, noWrite).library, off)
 })
 
 test('adding, clearing, resetting and undoing triggers restore automatic switches, not unrelated settings', () => {
@@ -106,7 +109,7 @@ test('strict validation still applies to disabled, imported and historical trigg
     assert.throws(() => importSet(lib,JSON.stringify({...file,...override})))
     assert.throws(() => parseSnapshot({...snapshot(item),...override}))
     assert.throws(() => snapshotOf({...snapshot(item),...override}))
-    assert.throws(() => readLibraryRow({ schema:16,revision:'bad',library:{active:item.id,sets:[
+    assert.throws(() => readLibraryRow({ schema:setVersion + 1,revision:'bad',library:{active:item.id,sets:[
       {...item,history:[{ ...item.history[0],...override }]},
     ]}},noWrite))
   }
@@ -131,6 +134,10 @@ test('a UTX journal cannot claim DAT ownership even when its checksum matches', 
   await assert.rejects(log(active))
   await assert.rejects(log({ ...active, triggersEnabled:false }))
   await assert.rejects(log({ ...active, triggers:[] }))
+  const clean = parseSnapshot(projected)
+  await assert.rejects(log({ ...clean, systemMessagesEnabled: true }))
+  await assert.rejects(log({ ...clean, systemMessages: { preset: 'pvp' } }))
+  await assert.rejects(log({ ...clean, systemMessages: { preset: 'standard', events: [{ id: 27, screen: true }] } }))
 })
 
 test('large explicit ranks stay portable without inflating unrelated journals', () => {

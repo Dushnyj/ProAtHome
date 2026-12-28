@@ -5,7 +5,7 @@ import { folderStore } from '../skill-icons/folder.ts'
 import { inspectIconUpdate, paths } from '../skill-icons/transaction.ts'
 import { failure } from '../messages.ts'
 
-import { createIconWorker } from './icon-runtime.ts'
+import { datWorker, type WorkerFailure } from './icon-runtime.ts'
 
 type Log = Awaited<ReturnType<typeof inspectIconUpdate>>
 export type IconStatus = Log | { state:'error'; revision:null; dat:false; talents:false; pack:false; triggers:false }
@@ -17,8 +17,8 @@ export type IconRequest = {
   revision:string | null
   request:{ kind:'apply'; settings:SkillEdits } | { kind:'restore' | 'recover' }
 } | { kind:'commit' }
-export type IconResponse = { kind:'ready' } | { kind:'complete'; status:Log; written:string[] } |
-  { kind:'error'; name:string; ru:string; en:string }
+type Result = { kind:'ready' } | { kind:'complete'; status:Log; written:string[] }
+export type IconResponse = Result | WorkerFailure
 
 export const noIcons = { state:'none', revision:null, dat:false, talents:false, pack:false, triggers:false } as const satisfies IconStatus
 
@@ -63,34 +63,15 @@ export function staleIconLog() {
  * Closing the worker without sending commit only discards a prepared build. */
 export async function deployIcons(root: FileSystemDirectoryHandle, revision: string | null, kind: IconAction,
   settings: SkillEdits, beforeCommit: () => Promise<void>) {
-  const worker = createIconWorker('icon-deploy')
   const stopped = failure('Обработка умений остановлена. Проверьте журнал умений.',
     'The skill worker stopped. Check the skill journal.')
+  const {send,close} = datWorker<IconRequest,Result>('icon-deploy', stopped, {ru:'Умения',en:'Skills'})
   try {
-    let failed = false
-    let rejectCurrent: (reason: unknown) => void
-    const stop = (event: Event) => {
-      event.preventDefault()
-      failed = true
-      rejectCurrent(stopped)
-    }
-    worker.onmessageerror = stop
-    worker.onerror = stop
-    const send = (request: IconRequest) => new Promise<Exclude<IconResponse,{kind:'error'}>>((resolve,reject) => {
-      if (failed) throw stopped
-      rejectCurrent = reject
-      worker.onmessage = ({ data }: MessageEvent<IconResponse>) => {
-        if (data.kind !== 'error') return resolve(data)
-        if (data.name !== 'Error') return reject(new DOMException(data.en,data.name))
-        reject(failure('Умения: ' + data.ru, 'Skills: ' + data.en))
-      }
-      worker.postMessage(request)
-    })
     const prepared = await send({kind:'prepare',root,revision,request:kind === 'apply' ? {kind,settings} : {kind}})
     if (prepared.kind !== 'ready') throw stopped
     await beforeCommit()
     const result = await send({kind:'commit'})
     if (result.kind !== 'complete') throw stopped
     return result
-  } finally { worker.terminate() }
+  } finally { close() }
 }

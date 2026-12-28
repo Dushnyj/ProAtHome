@@ -1,7 +1,10 @@
 import { failure } from '../messages.ts'
 import { readJournal, saveJournal, snapshotOf, type Entry } from './journal.ts'
-import { archiveLog, digest, preserve, readBackup, readGame, staleError, writeGame } from './storage.ts'
-import { communityProfile, tabsProfile, olympiadProfile, barsProfile, chatProfile, cooldownProfile, targetProfile, vitalityProfile, markerProfile, type Profile } from './profiles.ts'
+import { archiveLog, digest, gameLimit, preserve, readBackup, readGame, staleError, writeGame } from './storage.ts'
+import {
+  communityProfile, tabsProfile, olympiadProfile, barsProfile, chatProfile, cooldownProfile, targetProfile,
+  vitalityProfile, markerProfile, isSystemMessageProfile, systemMessageProfiles, type Profile,
+} from './profiles.ts'
 
 export type { Entry } from './journal.ts'
 type Root = FileSystemDirectoryHandle
@@ -24,7 +27,7 @@ export interface Deployment {
 }
 
 // A confirmation belongs to one package, installation and observed revision.
-function deploymentFor(profile: Profile) {
+function createDeployment(profile: Profile) {
   const original = profile.originalHash
   const inspected = new WeakMap<Deployment, { root: Root; hash: string; revision: string }>()
 
@@ -58,7 +61,8 @@ function deploymentFor(profile: Profile) {
       // Undo may have reinstated a different set. Offer that set after a launcher reset.
       revision, history, applied, last: applied ?? history.find(entry => entry.snapshot !== null)?.snapshot ?? null,
       canRestore: state === 'applied' && currentHash !== baseHash,
-      canUndo: active?.kind === 'apply' && active === head,
+      canUndo: active?.kind === 'apply' && active === head &&
+        (!isSystemMessageProfile(profile) || active.before !== active.after),
       canRecover: !!pending && (currentHash === pending.before || currentHash === pending.after),
     }
     inspected.set(view, { root, hash: currentHash, revision })
@@ -69,7 +73,7 @@ function deploymentFor(profile: Profile) {
     return (await load(root)).view
   }
 
-  // An unreadable UTX cannot be inspected. Its existing journal can still
+  // An unreadable file cannot be inspected. Its existing journal can still
   // tell us whether a complete-set rollback needs this file. Never create
   // game folders or infer an active layer from dormant, restored history.
   async function hasUnverifiedChanges(root: Root) {
@@ -149,6 +153,9 @@ function deploymentFor(profile: Profile) {
   }
 
   async function apply(root: Root, expected: Deployment, bytes: Uint8Array, snapshot: unknown): Promise<Deployment> {
+    if (!bytes.length || bytes.length > gameLimit) throw failure(
+      'Недопустимый размер файла: ' + profile.filename,
+      'Invalid file size: ' + profile.filename)
     const output = new Uint8Array(bytes)
     const settings = snapshotOf(snapshot, profile)
     const { view } = await fresh(root, expected)
@@ -157,7 +164,9 @@ function deploymentFor(profile: Profile) {
         'Сначала разберите прерванную операцию.',
         'Resolve the interrupted operation first.')
     }
-    if (!output.length || output.length !== view.base.length) throw failure(
+    // Fixed-size texture edits preserve the package length. Re-encoding
+    // localized DAT strings may change the output size in either direction.
+    if (!isSystemMessageProfile(profile) && output.length !== view.base.length) throw failure(
       'Размер сборки не совпадает с базовым пакетом.',
       'The generated package size differs from the base package size.')
     if (view.state === 'applied' && JSON.stringify(view.applied) === JSON.stringify(settings) &&
@@ -172,6 +181,26 @@ function deploymentFor(profile: Profile) {
     const previous = view.history[1]
     const snapshot = previous?.after === before ? previous.snapshot : null
     return commit(root, view, 'undo', await readBackup(root, before, profile), snapshot)
+  }
+
+  // Only for a DAT after a verified three-way merge. The clean file includes
+  // external edits. Record the observed bytes as a prior applied version of
+  // that base: undo must return those exact bytes, not the old client file.
+  async function applyRebased(root: Root, expected: Deployment, clean: Uint8Array,
+    result: Uint8Array, snapshot: unknown | null) {
+    if (!isSystemMessageProfile(profile) || !clean.length || !result.length ||
+        clean.length > gameLimit || result.length > gameLimit) throw staleError()
+    const base = new Uint8Array(clean)
+    const output = new Uint8Array(result)
+    const settings = snapshot === null ? null : snapshotOf(snapshot, profile)
+    const { view } = await fresh(root, expected)
+    const head = view.history[0]
+    if (view.state !== 'conflict' || !head?.snapshot || head.base === head.after) throw staleError()
+    const baseHash = await digest(base)
+    if (baseHash === view.currentHash || (settings === null && await digest(output) !== baseHash)) throw staleError()
+    await preserve(root, baseHash, base, profile)
+    return commit(root, { ...view, base, baseHash, state:'applied', applied:head.snapshot },
+      settings === null ? 'restore' : 'apply', output, settings)
   }
 
   async function restore(root: Root, expected: Deployment): Promise<Deployment> {
@@ -201,7 +230,18 @@ function deploymentFor(profile: Profile) {
     return finish(root, view.history, view.revision, view.currentHash)
   }
 
-  return Object.freeze({ inspect, stageBackup, hasUnverifiedChanges, hasHistory, acceptBase, apply, undo, restore, recover, archiveInterrupted })
+  const api = Object.freeze({ inspect, stageBackup, hasUnverifiedChanges, hasHistory, acceptBase, apply,
+    undo, restore, recover, archiveInterrupted })
+  return { api, applyRebased }
+}
+
+function deploymentFor(profile: Profile) {
+  return createDeployment(profile).api
+}
+
+function messagesFor(profile: (typeof systemMessageProfiles)['ru' | 'en']) {
+  const { api, applyRebased } = createDeployment(profile)
+  return Object.freeze({ ...api, applyRebased })
 }
 
 export const { inspect, stageBackup, hasUnverifiedChanges, hasHistory, acceptBase, apply, undo, restore, recover, archiveInterrupted } = deploymentFor(cooldownProfile)
@@ -213,3 +253,7 @@ export const community = deploymentFor(communityProfile)
 export const tabs = deploymentFor(tabsProfile)
 export const olympiad = deploymentFor(olympiadProfile)
 export const marker = deploymentFor(markerProfile)
+export const systemMessageDeployments = Object.freeze({
+  ru: messagesFor(systemMessageProfiles.ru),
+  en: messagesFor(systemMessageProfiles.en),
+})

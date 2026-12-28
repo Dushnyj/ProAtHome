@@ -4,6 +4,8 @@ import { $, esc } from './dom.ts'
 import { icon } from './art.ts'
 import { variants } from './variants.ts'
 import { tr } from './i18n.ts'
+import { messageDifferences, presetName as messagePresetName } from './message-labels.ts'
+import { messagesFor } from '../sets/messages.ts'
 import { standardTargets, states, untouchedIndicator, type Indicator } from '../targets/settings.ts'
 import { barChanges, statName } from './bar-labels.ts'
 import { effectiveBar, groups, standardBar, stats } from '../bars/settings.ts'
@@ -74,6 +76,11 @@ function display(s: Settings, k: keyof Settings) {
 }
 export function summary(set: Version | Snapshot) {
   const sections: string[] = []
+  if (set.systemMessagesEnabled) {
+    const s = messagesFor(set.systemMessages)
+    const count = (s.events?.length ?? 0) + (s.groups?.length ?? 0)
+    sections.push(modTitle('systemMessages') + ': ' + messagePresetName(s.preset) + (count ? ' +' + count : ''))
+  }
   if (set.macrosEnabled) sections.push(modTitle('macros') + ': ' + set.macros.slots.length)
   if (set.triggersEnabled) sections.push(modTitle('triggers') + ': ' + set.triggers.length)
   if (set.skillIconsEnabled) sections.push(modTitle('skillIcons') + ': ' +
@@ -152,6 +159,9 @@ export function differences(a: Snapshot | Version, b: Snapshot | Version) {
   if (a.markerEnabled !== b.markerEnabled) rows.push([modTitle('marker'), toggleText(a.markerEnabled), toggleText(b.markerEnabled)])
   if (a.highlightsEnabled !== b.highlightsEnabled) rows.push([modTitle('highlights'), toggleText(a.highlightsEnabled), toggleText(b.highlightsEnabled)])
   rows.push(...highlightChanges(a.highlights, b.highlights))
+  if (a.systemMessagesEnabled !== b.systemMessagesEnabled)
+    rows.push([modTitle('systemMessages'),toggleText(a.systemMessagesEnabled),toggleText(b.systemMessagesEnabled)])
+  rows.push(...messageDifferences(a.systemMessages,b.systemMessages))
   if (a.macrosEnabled !== b.macrosEnabled)
     rows.push([modTitle('macros'), toggleText(a.macrosEnabled), toggleText(b.macrosEnabled)])
   const describeSlot = (s?: typeof a.macros.slots[number]) => !s ? '—' :

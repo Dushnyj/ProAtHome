@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { version as setVersion } from '../src/sets/library.ts'
 import { highlightDefaults } from '../src/highlight/settings.ts'
 import { snapshotOf } from '../src/deploy/journal.ts'
 import { markerDefaults, markerPresets, type MarkerSettings } from '../src/marker/settings.ts'
@@ -36,10 +37,10 @@ test('marker settings survive disabled edits, independent mods, history, portabl
   assert.deepEqual(snapshot(current(restore(disabled, item.id, 0))), snapshot(current(other)))
   assert.deepEqual(snapshot(current(restore(disabled, item.id, 1))), snapshot(current(enabled)))
   assert.deepEqual(snapshot(current(restore(disabled, item.id, 2))), snapshot(current(first)))
-  assert.deepEqual(readLibraryRow({ schema: 16, revision: 'v15', library: structuredClone(disabled) }, noWrite).library, disabled)
+  assert.deepEqual(readLibraryRow({ schema: setVersion + 1, revision: 'current', library: structuredClone(disabled) }, noWrite).library, disabled)
   for (const lib of [other, disabled]) {
     const active = current(lib), saved = snapshot(active)
-    assert.equal(saved.version, 15)
+    assert.equal(saved.version, setVersion)
     assert.deepEqual(parseSnapshot(snapshotOf(saved)), saved)
     for (const copy of [duplicate(lib, active.id), importSet(lib, exportSet(active)), recover(lib, saved)]) {
       const restored = current(copy)
@@ -101,14 +102,15 @@ test('v10 migrates exactly once to a disabled stock marker, including old browse
   })
   assert.deepEqual(row, before)
   assert.notEqual(next.revision, row.revision)
-  assert.equal(next.schema, 16)
+  assert.equal(next.schema, setVersion + 1)
   assert.deepEqual(writes, [next])
   assert.deepEqual(readLibraryRow(writes[0], noWrite), next)
-  const added = { markerEnabled: false, marker: markerDefaults, highlights: highlightDefaults, highlightsEnabled: false, skillIcons: { skills: [], talents: [] }, skillIconsEnabled: false, macros: { slots: [] }, macrosEnabled: false, triggers: [], triggersEnabled: false }
+  const added = { markerEnabled: false, marker: markerDefaults, highlights: highlightDefaults, highlightsEnabled: false, skillIcons: { skills: [], talents: [] }, skillIconsEnabled: false, macros: { slots: [] }, macrosEnabled: false, triggers: [], triggersEnabled: false,
+    systemMessages: { preset: 'standard' }, systemMessagesEnabled: false }
   assert.deepEqual(current(next.library), { ...item, ...added, history: [{ ...prev, ...added }] })
   const journal = { version: 10, id, name, ...old }
   const file = { format: 'pro-at-home/set', version: 10, name, ...old }
-  const upgraded = { ...journal, version: 15, ...added }
+  const upgraded = { ...journal, version: setVersion, ...added }
   assert.deepEqual(parseSnapshot(snapshotOf(journal)), upgraded)
   for (const lib of [recover(fresh(), journal), importSet(fresh(), JSON.stringify(file))]) {
     assert.deepEqual(snapshot(current(lib)), { ...upgraded, name: current(lib).name, id: lib.active })
@@ -118,7 +120,7 @@ test('v10 migrates exactly once to a disabled stock marker, including old browse
   assert.throws(() => readLibraryRow({ ...row, library: next.library }, noWrite))
 })
 
-test('v15 requires a complete marker even when disabled or stored in undo history', () => {
+test('current format requires a complete marker even when disabled or stored in undo history', () => {
   const lib = editMarker(fresh(), marker, false)
   const item = current(lib)
   const file = JSON.parse(exportSet(item))
@@ -133,7 +135,7 @@ test('v15 requires a complete marker even when disabled or stored in undo histor
     const history = [{ ...item.history[0], ...bad }]
     for (const set of [{ ...item, ...bad }, { ...item, history }]) {
       const library = { active: item.id, sets: [set] }
-      assert.throws(() => readLibraryRow({ schema: 16, revision: 'bad', library }, noWrite))
+      assert.throws(() => readLibraryRow({ schema: setVersion + 1, revision: 'bad', library }, noWrite))
     }
   }
 })

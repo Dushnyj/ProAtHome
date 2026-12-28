@@ -12,6 +12,7 @@ import { tr } from './i18n.ts'
 import { deployIcons, iconPaths, inspectIcons, nextIconAction, noIcons, skillEdits, staleIconLog,
   type IconAction, type IconStatus, type SkillEdits } from './icon-deploy.ts'
 import { paths } from '../skill-icons/transaction.ts'
+import { MessageClient } from './message-client.ts'
 
 type Directory = FileSystemDirectoryHandle & {
   queryPermission(options: { mode: 'read' | 'readwrite' }): Promise<PermissionState>
@@ -19,6 +20,11 @@ type Directory = FileSystemDirectoryHandle & {
 }
 const pick = (window as Window & { showDirectoryPicker?: (options: { mode: 'read' }) => Promise<Directory> }).showDirectoryPicker
 type Action = 'recover' | 'archive' | 'apply' | 'undo' | 'restore'
+const messageActions = {
+  'restore-messages':'restore', 'undo-messages':'undo', 'recover-messages':'recover', 'archive-messages':'archive',
+} as const
+type MessageAction = keyof typeof messageActions
+const isMessageAction = (key:string):key is MessageAction => Object.hasOwn(messageActions,key)
 
 async function allow(root: Directory, mode: 'read' | 'readwrite', ask: boolean) {
   if (await root.queryPermission({ mode }) === 'granted') return true
@@ -38,10 +44,13 @@ export class Client {
   skillFiles(set:Snapshot) { return iconPaths(this.iconLog,skillEdits(set)) }
   iconChange(set: Snapshot) { return nextIconAction(this.iconLog, set, this.appliedIcons) }
   readonly resources: Resource[]
+  readonly messages = new MessageClient()
   private storage: Store | undefined
   private active = false
+  private datOnly = false
   private readonly deferred = new Set<Resource>()
   needsPackage: (r: Resource) => boolean = r => r.mod !== 'marker'
+  needsMessages = () => false
   private folderIssue: 'permission' | 'missing' | undefined
   changed = () => { }
   get working() { return this.active }
@@ -55,7 +64,7 @@ export class Client {
   }
   resource(mod: PackageId) { return this.resources.find(r => r.mod === mod)! }
   scope(mod?: Mod) {
-    if (mod === 'skillIcons' || mod === 'triggers') return []
+    if (mod === 'skillIcons' || mod === 'triggers' || mod === 'systemMessages') return []
     if (!mod) return this.standalone ? [this.standalone] : this.resources
     if (this.standalone && owns(mod, this.standalone.mod)) return [this.standalone]
     return this.resources.filter(r => owns(mod, r.mod))
@@ -80,8 +89,10 @@ export class Client {
   }
   private async reset() {
     this.folderIssue = undefined
+    this.datOnly = false
     this.iconLog = noIcons
     this.appliedIcons = undefined
+    this.messages.reset()
     this.deferred.clear()
     for (const r of this.resources) {
       r.clear()
@@ -115,18 +126,26 @@ export class Client {
       await marker.open()
       if (this.root !== root || this.active || this.needsReconnect) return
     }
-    if (![...this.deferred].some(this.needsPackage)) return
+    if (![...this.deferred].some(this.needsPackage) && !this.messages.needsCheck(this.needsMessages())) return
     await this.run(tr('Проверка файлов…', 'Checking files…'), () => this.check(root, false, false, true))
   }
   private async check(root: Directory, ask: boolean, force = false, onlyDeferred = false) {
+    let datOnly = false
     try {
       if (!await allow(root, 'read', ask)) return this.unavailable('permission')
-      await root.getDirectoryHandle('SysTextures')
+      try { await root.getDirectoryHandle('SysTextures') }
+      catch (e) {
+        if (!(e instanceof DOMException) || e.name !== 'NotFoundError') throw e
+        // A DAT-only installation can be used without the texture packages.
+        await root.getDirectoryHandle('Scryde')
+        datOnly = true
+      }
     } catch (e) {
       return this.unavailable(e instanceof DOMException && (e.name === 'NotFoundError' ||
         e.name === 'TypeMismatchError') ? 'missing' : 'permission')
     }
-    let changed = force || this.needsReconnect
+    let changed = force || this.needsReconnect || this.datOnly !== datOnly
+    this.datOnly = datOnly
     this.folderIssue = undefined
     if (!onlyDeferred) {
       const log = await inspectIcons(root)
@@ -173,6 +192,15 @@ export class Client {
         await r.open()
         changed = true
       }
+    }
+    // A background refresh can overlap a language switch or editor change.
+    // Never let an earlier request supply the next language's preview.
+    if (!onlyDeferred || this.messages.needsCheck(this.needsMessages())) {
+      do {
+        changed = await this.messages.check(root,this.needsMessages()) || changed
+      } while (this.messages.needsCheck(this.needsMessages()))
+      if (this.messages.issue && !await allow(root,'read',false).catch(() => false))
+        return this.unavailable('permission')
     }
     if (changed) this.changed()
   }
@@ -249,13 +277,14 @@ export class Client {
       const missing = this.folderIssue === 'missing'
       const name = esc(this.root.name)
       const message = missing ?
-        tr(`В папке «${name}» не найдена SysTextures.`, `SysTextures was not found in “${name}”.`) :
+        tr(`В папке «${name}» не найдены SysTextures или Scryde.`, `Neither SysTextures nor Scryde was found in “${name}”.`) :
         tr(`Подтвердите доступ к папке «${name}».`, `Allow access to the “${name}” folder.`)
       const action = missing ? button('folder', tr('Выбрать папку', 'Choose folder'), 'secondary') :
         button('refresh', tr('Подключить заново', 'Reconnect'), 'secondary')
       return `<div class="package-warning folder-warning" data-folder-access><span>${message}</span>${action}</div>`
     }
-    const connected = this.resources.some(r => r.connected)
+    const connected = this.resources.some(r => r.connected) || !!this.messages.view ||
+      only === 'systemMessages' || this.datOnly
     const visible = this.resources.filter(r => {
       if (r.issue && this.root && connected && !r.required(set) && !r.unverified) return false
       return !only || owns(only, r.mod) || r.required(set) || r.blocked
@@ -263,6 +292,15 @@ export class Client {
     const issues = visible.filter(r => r.issue)
     const together = this.root && issues.length > 1
     const alerts: string[] = []
+    const messages = this.messages
+    if (messages.issue && (messages.unverified || only === 'systemMessages' || set.systemMessagesEnabled)) {
+      const retry = button('refresh', tr('Проверить заново', 'Check again'), 'secondary')
+      alerts.push(`<div class="package-warning" data-package="systemMessages"><b>${messages.filename}</b><span>${esc(problem(messages.issue))}</span>${retry}</div>`)
+    }
+    if (messages.interrupted) {
+      const info = this.interruption(!!messages.view?.canRecover,'-messages')
+      alerts.push(`<div class="package-warning" data-package="systemMessages"><b>${messages.filename}</b>${info}</div>`)
+    }
     if (this.iconState === 'pending' || this.iconState === 'error') {
       const pending = this.iconState === 'pending'
       const info = pending ?
@@ -322,21 +360,25 @@ export class Client {
       button('refresh', tr('Проверить заново', 'Check again'), 'secondary') : button('file', tr('Выбрать файл', 'Choose file'), 'secondary'))
     const d = r.view
     if (!d) return ''
-    if (d.state === 'interrupted') return d.canRecover ?
-      tr('<span>Прошлая операция прервалась. Можно сверить результат без повторной записи UTX.</span>',
-        '<span>The last operation was interrupted. Verify the result without writing the UTX again.</span>') +
-        button('recover', tr('Сверить журнал', 'Reconcile log'), 'secondary') :
-      tr('<span>Файл изменился после прерванной записи. Результат неизвестен. Запись отключена.</span>',
-        '<span>The file changed after an interrupted write. The outcome is unknown. Writing is disabled.</span>') +
-        button('archive', tr('Разобрать прерывание', 'Review interruption'), 'secondary')
+    if (d.state === 'interrupted') return this.interruption(d.canRecover,'')
     return ''
   }
+  private interruption(canRecover:boolean, suffix:''|'-messages') {
+    return canRecover ?
+      tr('<span>Прошлая операция прервалась. Можно сверить результат без повторной записи файла.</span>',
+        '<span>The last operation was interrupted. Verify the result without writing the file again.</span>') +
+        button('recover' + suffix, tr('Сверить журнал', 'Reconcile log'), 'secondary') :
+      tr('<span>Файл изменился после прерванной записи. Результат неизвестен. Запись отключена.</span>',
+        '<span>The file changed after an interrupted write. The outcome is unknown. Writing is disabled.</span>') +
+        button('archive' + suffix, tr('Разобрать прерывание', 'Review interruption'), 'secondary')
+  }
 
-  async change(request: Action | 'restore-all' | 'restore-icons' | 'recover-icons', set: Snapshot, explicit?: PackageId) {
+  async change(request: Action | MessageAction | 'restore-all' | 'restore-icons' | 'recover-icons', set: Snapshot, explicit?: PackageId) {
     const root = this.root
     if (!root || this.active || this.needsReconnect) throw failure('Подключите папку и повторите действие.', 'Connect a folder and try again.')
     const all = request === 'restore-all'
     const iconOnly = request === 'restore-icons' || request === 'recover-icons'
+    const messageOnly = isMessageAction(request)
     const fullSet = all || (request === 'apply' && !explicit)
     const log = this.iconLog
     if (fullSet && (log.state === 'pending' || log.state === 'error')) throw failure(
@@ -346,8 +388,15 @@ export class Client {
       all || request === 'restore-icons' ? log.state === 'installed' ? 'restore' : null :
       fullSet ? this.iconChange(set) : null
     if (icons === 'recover' && log.state !== 'pending') throw staleIconLog()
-    const action: Action = all || iconOnly ? 'restore' : request
-    if (all && (explicit || this.resources.some(r => r.blocked))) throw failure(
+    const action: Action = all || iconOnly ? 'restore' : messageOnly ? messageActions[request] : request
+    const messages = this.messages
+    const messageView = messages.view
+    const messageFile = messages.filename
+    const messageJob = messageOnly ? messageActions[request] :
+      all ? (messages.canRestore ? 'restore' : null) : fullSet ? messages.change(set) : null
+    if ((messageOnly && (explicit || !messageView)) || (fullSet && !all && messages.blocked(set))) throw failure(
+      'Проверьте системные сообщения: ' + messageFile, 'Check system messages: ' + messageFile)
+    if (all && (explicit || this.resources.some(r => r.blocked) || messages.unverified || messages.interrupted)) throw failure(
       'Сначала проверьте файлы с незавершёнными изменениями.', 'Resolve the unverified files before restoring everything.')
     const scope = explicit && action === 'apply' && this.resource(explicit).view?.state === 'reset'
       ? this.resetGroup(set) : explicit ? [this.resource(explicit)] : this.resources
@@ -356,7 +405,7 @@ export class Client {
       'Проверьте файлы включённых модификаций.', 'Check the files of the enabled mods.')
     const selected = all ? scope.filter(r => r.view?.canRestore) :
       action === 'apply' ? pending.changes : explicit ? scope : []
-    if (!selected.length && !icons) { notice(tr('Нет изменений для записи.', 'No changes to write.')); return }
+    if (!selected.length && !icons && !messageJob) { notice(tr('Нет изменений для записи.', 'No changes to write.')); return }
     const jobs = selected.map(r => {
       if (!r.view) throw failure('Проверьте папку игры.', 'Check your game folder.')
       return { r, d: r.view, kind: action === 'apply' ? r.changeFor(set)! : action }
@@ -378,15 +427,22 @@ export class Client {
         tr(`Применим набор «${esc(set.name)}» целиком. Сохраним резервные копии изменяемых файлов.`,
           `Apply the entire “${esc(set.name)}” set. Files will be backed up before writing.`),
     }
-    const restore = (!icons || icons === 'restore') && jobs.every(job => job.kind === 'restore')
+    const restore = (!icons || icons === 'restore') && (!messageJob || messageJob === 'restore') &&
+      jobs.every(job => job.kind === 'restore')
     let body = jobs.map(({ r, d, kind }) => {
       const path = `${esc(root.name)} / SysTextures / ${r.filename}`
-      if (jobs.length > 1 || icons) {
+      if (jobs.length > 1 || icons || messageJob) {
         const label = kind === 'restore' ? tr('Вернуть исходный файл', 'Restore base file') : r.contents(set)
         return `<div class="target"><strong>${label}</strong>${path}</div>`
       }
       return `<p class="target">${path}</p>${kind === 'archive' ? `<code>${d.currentHash}</code>` : ''}`
     }).join('')
+    if (messageJob) {
+      const label = messageJob === 'restore' ? tr('Вернуть исходные сообщения', 'Restore base messages') :
+        modTitle('systemMessages')
+      body += `<div class="target"><strong>${label}</strong>${esc(root.name)} / Scryde / ${messageFile}</div>`
+      if (messageJob === 'archive') body += `<code>${messageView?.currentHash}</code>`
+    }
     const edits = skillEdits(set)
     if (icons) {
       const desired = icons === 'apply' ? edits : undefined
@@ -408,6 +464,7 @@ export class Client {
       writes ? tr('Да', 'Yes') : title, { confirmFirst: writes })
     if (!ok || this.active) return
     if (root !== this.root || ((icons || fullSet) && this.iconLog !== log) || jobs.some(({ r, d }) => r.view !== d) ||
+        ((messageJob || fullSet) && (messageView !== messages.view || messageFile !== messages.filename)) ||
         (all && this.resources.some(r => r.blocked || !!r.view?.canRestore !== selected.includes(r)))) throw failure(
       'Состояние клиента изменилось. Проверьте файлы заново.', 'Game files changed. Check them again.')
     if (!navigator.locks) throw failure('Запись в папку недоступна. Откройте UTX отдельно.', 'Folder writes are unavailable. Open a UTX file separately.')
@@ -418,6 +475,7 @@ export class Client {
       }
       const completed: string[] = []
       let writing = false
+      let prepared: Awaited<ReturnType<MessageClient['prepare']>> | undefined
       try {
         // Keep the existing lock name for compatibility with already open studio tabs.
         await navigator.locks.request('pro-at-home:cooldown', { ifAvailable: true }, async lock => {
@@ -425,10 +483,15 @@ export class Client {
           $('#busy').textContent = tr('Проверка и сохранение…', 'Checking and saving…')
           const outputs = new Map<Resource, Uint8Array>()
           for (const { r, kind } of jobs) if (kind === 'apply') outputs.set(r, await r.build(set))
+          if (messageJob === 'apply' || messageJob === 'restore') {
+            $('#busy').textContent = tr('Подготовка сообщений…', 'Preparing messages…')
+            prepared = await messages.prepare(root,messageJob,set)
+          }
           // Finish every build and verify every backup in a mixed set before
           // publishing the first game file. Each group has its own recovery log.
           const preflight = async () => {
-            if (jobs.length > 1 || icons) {
+            if (fullSet) await messages.verify(root,!!messageJob || (!all && set.systemMessagesEnabled))
+            if (jobs.length > 1 || icons || messageJob) {
               for (const { r, d } of jobs) {
                 const current = await r.ops.inspect(root)
                 if (current.currentHash !== d.currentHash || current.revision !== d.revision) {
@@ -474,6 +537,18 @@ export class Client {
             completed.push(r.filename)
             await r.load(next)
           }
+          if (messageJob) {
+            $('#busy').textContent = tr('Сохранение: ', 'Saving: ') + messageFile
+            if (messageJob === 'apply' || messageJob === 'restore') {
+              if (await prepared!.commit()) completed.push(messageFile)
+              prepared!.close()
+              prepared = undefined
+            } else {
+              await messages.reconcile(root,messageJob)
+              if (messageJob === 'undo') completed.push(messageFile)
+            }
+            await messages.check(root,true)
+          }
           this.changed()
           notice(icons === 'recover' ? tr('Прерванная запись умений отменена.', 'Interrupted skill update rolled back.') :
             action === 'archive' ? tr('Журнал архивирован. Игровой файл не изменён.', 'Log archived. The game file was not changed.') :
@@ -491,7 +566,7 @@ export class Client {
           'Недостаточно места для сохранения. Файлы игры не изменены.',
           'Not enough storage. No game files were changed.')
         throw e
-      }
+      } finally { prepared?.close() }
     })
   }
 }

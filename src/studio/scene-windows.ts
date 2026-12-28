@@ -333,6 +333,7 @@ function systemMessages(p: Painter, x: number, y: number) {
     const s = state(p, 5, height - 19, 15, 15, 'lock')
     const key = locked ? 'Lock' : s ? 'Unlock' : 'UnLock'
     p.cut('ShortcutWnd.' + key + ['', '_over', '_down'][s], 5, height - 19, 15, 15, 'vitality')
+    if (p.options.emptySystemLog) return
     const lines = [
       ...[27, 24, 8].flatMap(arena => [
         [grey, tr('Grand Olympiad Manager: На Арене ', 'Grand Olympiad Manager: Arena ') + arena +

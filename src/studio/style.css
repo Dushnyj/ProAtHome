@@ -109,6 +109,8 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:12px}
 .mod-group h2{display:flex;align-items:center;gap:12px;color:var(--soft);font-size:14px;letter-spacing:0;font-weight:600;margin-bottom:9px}
 .mod-group h2:after{content:'';flex:1;height:1px;background:var(--line)}
 .mod-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(min-width:1320px){.mod-grid:has(>:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:766px) and (max-width:1319px){.mod-grid:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
 .mod-card{
   min-width:0;gap:12px;padding:clamp(10px,1.5vh,16px) 13px;
   background:var(--paper);border:1px solid var(--rim);border-radius:8px;

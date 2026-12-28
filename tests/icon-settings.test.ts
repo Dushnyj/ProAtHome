@@ -8,7 +8,7 @@ import {
   create, current, duplicate, editTargets, exportSet, fresh, importSet, MAX_SET_BYTES,
   parseSnapshot, recover, restore, snapshot,
 } from '../src/sets/index.ts'
-import { parseLibrary } from '../src/sets/library.ts'
+import { parseLibrary, version as setVersion } from '../src/sets/library.ts'
 import { readLibraryRow } from '../src/sets/store.ts'
 import { barsDefaults } from '../src/bars/settings.ts'
 import {
@@ -77,10 +77,10 @@ test('three independent icons persist in history, portable v5 sets and deployed 
   const library = editTargets(fresh(), targets, true)
   const item = current(library)
   const portable = exportSet(item)
-  assert.equal(JSON.parse(portable).version, 15)
+  assert.equal(JSON.parse(portable).version, setVersion)
   assert(Buffer.byteLength(portable) < MAX_SET_BYTES)
   const saved = snapshot(item)
-  assert.equal(saved.version, 15)
+  assert.equal(saved.version, setVersion)
   assert.deepEqual(parseSnapshot(snapshotOf(saved)), saved)
   for (const copy of [duplicate(library, item.id), importSet(fresh(), portable), recover(fresh(), saved)]) {
     assert.deepEqual(current(copy).targets, targets)
@@ -110,8 +110,9 @@ test('v3 files, journal snapshots and schema 4 rows including history migrate on
   const clean = { ...common, targetsEnabled: false }
   const config = { ...common, targets: targetDefaults }
   const stored = { version: 3, id, name, ...common }
-  assert.deepEqual(parseSnapshot(stored), { ...stored, ...config, version: 15, bars: barsDefaults, barsEnabled: false, theme: themeDefaults, themeEnabled: false,
-    marker: markerDefaults, markerEnabled: false, highlights: highlightDefaults, highlightsEnabled: false, skillIcons: { skills: [], talents: [] }, skillIconsEnabled: false, macros: { slots: [] }, macrosEnabled: false, triggers: [], triggersEnabled: false })
+  assert.deepEqual(parseSnapshot(stored), { ...stored, ...config, version: setVersion, bars: barsDefaults, barsEnabled: false, theme: themeDefaults, themeEnabled: false,
+    marker: markerDefaults, markerEnabled: false, highlights: highlightDefaults, highlightsEnabled: false, skillIcons: { skills: [], talents: [] }, skillIconsEnabled: false, macros: { slots: [] }, macrosEnabled: false, triggers: [], triggersEnabled: false,
+    systemMessages: { preset: 'standard' }, systemMessagesEnabled: false })
   const file = { format: 'pro-at-home/set', version: 3, name, ...common }
   const imported = current(importSet(fresh(), JSON.stringify(file)))
   assert.deepEqual(imported.targets, targetDefaults)
@@ -124,7 +125,7 @@ test('v3 files, journal snapshots and schema 4 rows including history migrate on
   const next = readLibraryRow(row, key => writes.push(key))
   assert.deepEqual(row, before)
   assert.deepEqual(writes, ['library'])
-  assert.equal(next.schema, 16)
+  assert.equal(next.schema, setVersion + 1)
   assert.notEqual(next.revision, row.revision)
   assert.deepEqual(current(next.library).targets, targetDefaults)
   assert.deepEqual(current(next.library).history[0]?.targets.attack, { ...targetDefaults.attack, strokeColor: '#112233' })
@@ -163,10 +164,10 @@ test('v4 custom images, unused colors, visibility, history and cooldown glow sur
   const next = readLibraryRow(row, key => writes.push(key))
   assert.deepEqual(row, unmodified)
   assert.deepEqual(writes, ['library'])
-  assert.equal(next.schema, 16)
+  assert.equal(next.schema, setVersion + 1)
   assert.notEqual(next.revision, row.revision)
   const read = parseSnapshot(saved)
-  assert.equal(read.version, 15)
+  assert.equal(read.version, setVersion)
   assert.deepEqual(read.targets, targets)
   for (const lib of [next.library, importSet(fresh(), JSON.stringify(portable)), recover(fresh(), saved)]) {
     const item = current(lib)

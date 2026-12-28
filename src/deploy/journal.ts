@@ -1,5 +1,6 @@
 import { failure } from '../messages.ts'
 import { triggerDefaults, parseTriggers } from '../triggers/settings.ts'
+import { messageDefaults, storedMessages } from '../sets/messages.ts'
 import { macroDefaults, parseMacros } from '../macro-icons/settings.ts'
 import { parseSkillIcons, skillIconDefaults } from '../skill-icons/settings.ts'
 import { vitalityProfile, type Profile } from './profiles.ts'
@@ -31,19 +32,30 @@ function triggerSnapshot(value: object) {
   return { choices: parseTriggers(value.triggers), enabled: value.triggersEnabled }
 }
 
+function messageSnapshot(value: object) {
+  if (!('systemMessages' in value) || !('systemMessagesEnabled' in value) || typeof value.systemMessagesEnabled !== 'boolean')
+    throw failure('Неверный снимок системных сообщений.', 'Invalid system message snapshot.')
+  const legacy = 'version' in value && value.version === 16
+  return { settings: storedMessages(value.systemMessages,legacy), enabled: value.systemMessagesEnabled }
+}
+
 export function snapshotOf(value: unknown, profile?: Profile): unknown {
   // One resource can only restore its own artwork. Skill icons have a
   // separate multi-file journal; patch.utx alone owns the macro images.
-  if (!value || typeof value !== 'object' || !('version' in value) ||
-      (value.version !== 13 && value.version !== 14 && value.version !== 15)) return boundedSnapshot(value)
+  if (!isSetSnapshot(value)) return boundedSnapshot(value)
   if (!('skillIcons' in value) || !('skillIconsEnabled' in value) || typeof value.skillIconsEnabled !== 'boolean')
     return boundedSnapshot(value)
   parseSkillIcons(value.skillIcons)
   const projected = { ...value, skillIcons: skillIconDefaults, skillIconsEnabled: false }
   // Triggers and icon references live in the same separately restored DAT.
-  if (value.version === 15) {
+  if (value.version >= 15) {
     triggerSnapshot(value)
     Object.assign(projected, { triggers: triggerDefaults, triggersEnabled: false })
+  }
+  // The language-specific systemmsg DAT has its own recovery history.
+  if (value.version >= 16) {
+    messageSnapshot(value)
+    Object.assign(projected, { systemMessages: messageDefaults, systemMessagesEnabled: false })
   }
   if (value.version === 13) return boundedSnapshot(projected)
   if (!('macros' in value) || !('macrosEnabled' in value) || typeof value.macrosEnabled !== 'boolean')
@@ -51,6 +63,11 @@ export function snapshotOf(value: unknown, profile?: Profile): unknown {
   const macros = parseMacros(value.macros)
   const keep = profile === vitalityProfile
   return boundedSnapshot({ ...projected, macros: keep ? macros : macroDefaults, macrosEnabled: keep && value.macrosEnabled }, profile)
+}
+
+function isSetSnapshot(value:unknown):value is {version:13|14|15|16|17} {
+  return !!value && typeof value === 'object' && 'version' in value &&
+    (value.version === 13 || value.version === 14 || value.version === 15 || value.version === 16 || value.version === 17)
 }
 
 // Check the original bytes on read. A projected value must not let an oversized
@@ -61,13 +78,18 @@ function boundedSnapshot(value: unknown, profile?: Profile): unknown {
   // Only a valid v14+ patch snapshot can exceed the old limit, and only by
   // the exact serialized macro payload. An arbitrarily large field never fits.
   let allowance = 64 * 1024
-  if (value && typeof value === 'object' && 'version' in value && (value.version === 14 || value.version === 15)) {
+  if (isSetSnapshot(value) && value.version >= 14) {
     if (!('macros' in value) || !('macrosEnabled' in value) || typeof value.macrosEnabled !== 'boolean')
       throw failure('Неверный снимок иконок макросов.', 'Invalid macro icon snapshot.')
-    if (value.version === 15) {
+    if (value.version >= 15) {
       const { choices, enabled } = triggerSnapshot(value)
       if (choices.length || enabled)
         throw failure('Чужие триггеры в журнале.', 'Unexpected triggers in a texture package journal.')
+    }
+    if (value.version >= 16) {
+      const { settings, enabled } = messageSnapshot(value)
+      if (settings !== messageDefaults || enabled)
+        throw failure('Чужие системные сообщения в журнале.', 'Unexpected system messages in a texture package journal.')
     }
     const macros = parseMacros(value.macros)
     if (profile !== vitalityProfile && (macros.slots.length || value.macrosEnabled))

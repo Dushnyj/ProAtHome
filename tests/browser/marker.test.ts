@@ -189,7 +189,7 @@ try {
     const event = page.waitForEvent('download')
     await q('[data-action=export]').first().click()
     const json = JSON.parse(await readFile(await (await event).path(), 'utf8'))
-    assert.equal(json.version, 15)
+    assert.equal(json.version, 17)
     assert.equal(json.markerEnabled, true)
     const expected = { ...markerDefaults, ...sliders, preset: 'orbit', colors, visible: { ...markerDefaults.visible, flash: false } }
     const settings = parseMarker(json.marker)

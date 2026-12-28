@@ -1,4 +1,5 @@
 import { filename as cooldownFile, originalHash as cooldownHash } from '../cooldown/profile.ts'
+import { gameFiles, type GameLanguage } from '../game-language.ts'
 import * as marker from '../marker/profile.ts'
 import * as bars from '../bars/profile.ts'
 import * as vitality from '../bars/vitality-render.ts'
@@ -39,4 +40,22 @@ function standaloneTheme(namespace: ExtraPackage) {
 export const communityProfile = standaloneTheme('community')
 export const tabsProfile = standaloneTheme('tabs')
 export const olympiadProfile = standaloneTheme('olympiad')
-export type Profile = typeof communityProfile | typeof tabsProfile | typeof olympiadProfile | typeof cooldownProfile | typeof targetProfile | typeof barsProfile | typeof vitalityProfile | typeof chatProfile | typeof markerProfile
+
+function systemMessages(language: GameLanguage, originalHash: string) {
+  const filename = gameFiles[language].systemMessages
+  const namespace = filename.replace(/\.dat$/, '')
+  return Object.freeze({ filename, originalHash, namespace, logName: namespace + '.json', journalVersion: 2 } as const)
+}
+
+export const systemMessageProfiles = Object.freeze({
+  ru: systemMessages('ru', 'ebc5c1c84a90ec7eb09f68a23a580eb9f0b963343469999c9c4bba3fb7dc14cc'),
+  en: systemMessages('en', '7cf9fcfc2d65e478f161f26f22177b092798f1460b32e80e7cead52cbe545869'),
+})
+
+export type Profile = typeof communityProfile | typeof tabsProfile | typeof olympiadProfile |
+  typeof cooldownProfile | typeof targetProfile | typeof barsProfile | typeof vitalityProfile |
+  typeof chatProfile | typeof markerProfile | (typeof systemMessageProfiles)[GameLanguage]
+
+export function isSystemMessageProfile(profile: Profile) {
+  return profile === systemMessageProfiles.ru || profile === systemMessageProfiles.en
+}

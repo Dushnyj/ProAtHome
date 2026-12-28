@@ -1,6 +1,7 @@
 import { strFromU8, unzipSync } from 'fflate'
 import { makeCatalogue, type IconCatalogue } from './icon-catalogue.ts'
 import { bindIconDeploy } from './icon-deploy-worker.ts'
+import { bindMessageWorker } from './message-client-worker.ts'
 import { folderStore } from '../skill-icons/folder.ts'
 import { iconPreviewBase } from '../skill-icons/transaction.ts'
 import { datFile, labels } from '../skill-icons/names.ts'
@@ -67,7 +68,8 @@ async function live(root: FileSystemDirectoryHandle, stock:string) {
   return data
 }
 
-if (self.name === 'icon-deploy') bindIconDeploy()
+if (self.name === 'system-messages') bindMessageWorker()
+else if (self.name === 'icon-deploy') bindIconDeploy()
 else {
   const worker = globalThis as unknown as { postMessage(data:unknown,transfer:ArrayBufferLike[]):void }
   globalThis.onmessage = async (e:MessageEvent<{ root?:FileSystemDirectoryHandle; stock:string }>) => {

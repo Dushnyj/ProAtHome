@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { version as setVersion } from '../src/sets/library.ts'
 import { snapshotOf } from '../src/deploy/journal.ts'
 import {
   current, duplicate, edit, editSkillIcons, exportSet, fresh, importSet, MAX_SET_BYTES,
@@ -18,7 +19,8 @@ const noWrite = () => assert.fail('Unexpected library write')
 test('v12 gains empty, disabled skill icons in storage, history, portable sets and applied snapshots', () => {
   const first = fresh()
   const lib = edit(first, current(first).settings, true)
-  const { skillIcons, skillIconsEnabled, macros, macrosEnabled, triggers: _triggers, triggersEnabled: _triggersEnabled, id, name, history, updated, ...config } = current(lib)
+  const { skillIcons, skillIconsEnabled, macros, macrosEnabled, triggers: _triggers, triggersEnabled: _triggersEnabled,
+    systemMessages: _messages, systemMessagesEnabled: _messagesOn, id, name, history, updated, ...config } = current(lib)
   assert.deepEqual({ skillIcons, skillIconsEnabled }, empty)
   const prior = { ...config, enabled: history[0]!.enabled, at: history[0]!.at }
   const old = { id, name, updated, history: [prior], ...config }
@@ -29,7 +31,7 @@ test('v12 gains empty, disabled skill icons in storage, history, portable sets a
     assert.equal(key, 'library')
     writes.push(value)
   })
-  assert.equal(next.schema, 16)
+  assert.equal(next.schema, setVersion + 1)
   assert.notEqual(next.revision, row.revision)
   assert.deepEqual(next.library, lib)
   assert.deepEqual(row, before)
@@ -39,7 +41,8 @@ test('v12 gains empty, disabled skill icons in storage, history, portable sets a
   const journal = { id, name, version: 12, ...config }
   const file = { format: 'pro-at-home/set', version: 12, name, ...config }
   const saved = structuredClone(journal)
-  assert.deepEqual(parseSnapshot(journal), { ...journal, version: 15, ...empty, macros, macrosEnabled, triggers: [], triggersEnabled: false })
+  assert.deepEqual(parseSnapshot(journal), { ...journal, version: setVersion, ...empty, macros, macrosEnabled, triggers: [], triggersEnabled: false,
+    systemMessages: { preset: 'standard' }, systemMessagesEnabled: false })
   assert.deepEqual(journal, saved)
   for (const result of [recover(fresh(), journal), importSet(fresh(), JSON.stringify(file))]) {
     assert.deepEqual(current(result).skillIcons, skillIconDefaults)
@@ -75,7 +78,7 @@ test('icon edits are immutable and independent, including disabled styles, resto
     assert.deepEqual(current(copy).skillIcons, icons)
     assert.equal(current(copy).history.length, 0)
   }
-  const row = { schema: 16, revision: 'current', library: structuredClone(disabled) }
+  const row = { schema: setVersion + 1, revision: 'current', library: structuredClone(disabled) }
   assert.deepEqual(readLibraryRow(row, noWrite).library, disabled)
 })
 
@@ -94,11 +97,11 @@ test('decode emits exact rank lists, independent image bytes, panel and approval
   assert.equal(decodeSkillIcons(data).skills[0]!.image.rgba[0], 33)
 })
 
-test('v15 rejects invalid shapes and non-canonical RGBA even when disabled or hidden in history', () => {
+test('current format rejects invalid shapes and non-canonical RGBA even when disabled or hidden in history', () => {
   const lib = editSkillIcons(fresh(), icons, false)
   const item = current(lib)
   const file = JSON.parse(exportSet(item))
-  const row = { schema: 16, revision: 'saved', library: { active: item.id, sets: [item] } }
+  const row = { schema: setVersion + 1, revision: 'saved', library: { active: item.id, sets: [item] } }
   for (const bad of [{ skillIconsEnabled: 1 }, { skillIcons: undefined }, { skillIcons: { ...icons, file: 'icon.utx' } },
     { skillIcons: { ...icons, talents: [talent, talent] } }, { skillIcons: { ...icons, skills: [skill, { ...skill, levels: [101] }] } }]) {
     assert.throws(() => importSet(lib, JSON.stringify({ ...file, ...bad })))
@@ -146,6 +149,8 @@ test('portable sets can exceed a profile journal without serializing skill pixel
   delete v12.macrosEnabled
   delete v12.triggers
   delete v12.triggersEnabled
+  delete v12.systemMessages
+  delete v12.systemMessagesEnabled
   assert.throws(() => importSet(lib, ' '.repeat(65536) + JSON.stringify(v12)), /64/)
   assert.throws(() => importSet(lib, ' '.repeat(MAX_SET_BYTES) + portable))
   assert.throws(() => importSet(lib, 'Ж'.repeat(1 + MAX_SET_BYTES / 2)))

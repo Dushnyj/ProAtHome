@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { version as setVersion } from '../src/sets/library.ts'
 import { highlightDefaults } from '../src/highlight/settings.ts'
 import { markerDefaults } from '../src/marker/settings.ts'
 import { snapshotOf } from '../src/deploy/journal.ts'
@@ -51,7 +52,7 @@ test('theme settings are immutable, normalize colors and distinguish stock from 
   assert(!invoked)
 })
 
-test('v15 stores enabled state, groups and all presets independently across edits, copies, exports and recovery', () => {
+test('current format stores enabled state, groups and all presets independently across edits, copies, exports and recovery', () => {
   const start = fresh()
   assert(!current(start).themeEnabled)
   assert.deepEqual(current(start).theme, themeDefaults)
@@ -67,8 +68,8 @@ test('v15 stores enabled state, groups and all presets independently across edit
   const item = current(lib)
   const saved = snapshot(item)
   const json = exportSet(item)
-  assert.equal(saved.version, 15)
-  assert.equal(JSON.parse(json).version, 15)
+  assert.equal(saved.version, setVersion)
+  assert.equal(JSON.parse(json).version, setVersion)
   assert.deepEqual(parseSnapshot(snapshotOf(saved)), saved)
   for (const result of [duplicate(lib, item.id), recover(start, saved), importSet(start, json)]) {
     assert.deepEqual(current(result).theme, theme)
@@ -81,7 +82,7 @@ test('v15 stores enabled state, groups and all presets independently across edit
   assert.deepEqual(current(others).theme, theme)
   assert.deepEqual(snapshot(current(restore(others, item.id, 1))), saved)
   assert.deepEqual(current(restore(others, item.id, 2)).theme, themeDefaults)
-  assert.deepEqual(readLibraryRow({ schema: 16, revision: 'v15', library: structuredClone(others) }, noWrite).library, others)
+  assert.deepEqual(readLibraryRow({ schema: setVersion + 1, revision: 'current', library: structuredClone(others) }, noWrite).library, others)
 })
 
 test('theme gestures coalesce only within the same preset and channel, including inactive styles', () => {
@@ -115,18 +116,19 @@ test('v7 sets, applied snapshots and schema 8 rows including history preserve vi
   const upgraded = readLibraryRow(row, k => written.push(k))
   assert.deepEqual(written, ['library'])
   assert.notEqual(upgraded.revision, row.revision)
-  assert.equal(upgraded.schema, 16)
+  assert.equal(upgraded.schema, setVersion + 1)
   assert.deepEqual(readLibraryRow(structuredClone(upgraded), noWrite), upgraded)
   assert.deepEqual(row, untouched)
-  const added = { themeEnabled: false, theme: themeDefaults, marker: markerDefaults, markerEnabled: false, highlights: highlightDefaults, highlightsEnabled: false, skillIcons: { skills: [], talents: [] }, skillIconsEnabled: false, macros: { slots: [] }, macrosEnabled: false, triggers: [], triggersEnabled: false }
-  assert.deepEqual(parseSnapshot(journal), { ...journal, version: 15, ...added })
+  const added = { themeEnabled: false, theme: themeDefaults, marker: markerDefaults, markerEnabled: false, highlights: highlightDefaults, highlightsEnabled: false, skillIcons: { skills: [], talents: [] }, skillIconsEnabled: false, macros: { slots: [] }, macrosEnabled: false, triggers: [], triggersEnabled: false,
+    systemMessages: { preset: 'standard' }, systemMessagesEnabled: false }
+  assert.deepEqual(parseSnapshot(journal), { ...journal, version: setVersion, ...added })
   for (const source of [upgraded.library, importSet(fresh(), JSON.stringify(portable)), recover(fresh(), journal)]) {
-    assert.deepEqual(snapshot(current(source)), { ...journal, id: source.active, version: 15, ...added })
+    assert.deepEqual(snapshot(current(source)), { ...journal, id: source.active, version: setVersion, ...added })
   }
   assert.deepEqual(current(upgraded.library).history[0], { ...prior, at: updated, ...added })
   assert.throws(() => parseSnapshot({ ...journal, ...added }))
   assert.throws(() => importSet(fresh(), JSON.stringify({ ...portable, ...added })))
-  for (const schema of [9, 10, 11, 12, 13, 14, 15]) assert.throws(() => readLibraryRow({ ...row, schema }, noWrite))
+  for (let schema = 9; schema <= setVersion + 1; schema++) assert.throws(() => readLibraryRow({ ...row, schema }, noWrite))
 })
 
 test('v8 sets and schema 9 histories inherit the former window and shortcut opacity per preset exactly once', () => {
@@ -153,7 +155,7 @@ test('v8 sets and schema 9 histories inherit the former window and shortcut opac
     assert.equal(key, 'library')
     writes.push(structuredClone(value))
   })
-  assert.equal(migrated.schema, 16)
+  assert.equal(migrated.schema, setVersion + 1)
   assert.notEqual(migrated.revision, row.revision)
   assert.deepEqual(writes, [migrated])
   assert.deepEqual(readLibraryRow(writes[0], noWrite), migrated)
@@ -166,13 +168,14 @@ test('v8 sets and schema 9 histories inherit the former window and shortcut opac
       return [key, { colors, opacity: { ...opacity, chat: panel, hud: panel, tracks: panel, cells: shortcuts, tips: panel } }]
     })),
   })
-  const added = { markerEnabled: false, marker: markerDefaults, highlights: highlightDefaults, highlightsEnabled: false, skillIcons: { skills: [], talents: [] }, skillIconsEnabled: false, macros: { slots: [] }, macrosEnabled: false, triggers: [], triggersEnabled: false }
-  const upgraded = { ...journal, version: 15, theme: expected(theme), ...added }
+  const added = { markerEnabled: false, marker: markerDefaults, highlights: highlightDefaults, highlightsEnabled: false, skillIcons: { skills: [], talents: [] }, skillIconsEnabled: false, macros: { slots: [] }, macrosEnabled: false, triggers: [], triggersEnabled: false,
+    systemMessages: { preset: 'standard' }, systemMessagesEnabled: false }
+  const upgraded = { ...journal, version: setVersion, theme: expected(theme), ...added }
   assert.deepEqual(parseSnapshot(snapshotOf(journal)), upgraded)
   for (const lib of [migrated.library, recover(fresh(), journal), importSet(fresh(), JSON.stringify(portable))]) {
     const active = current(lib)
     assert.deepEqual(snapshot(active), { ...upgraded, id: active.id, name: active.name })
-    assert.deepEqual(JSON.parse(exportSet(active)), { ...portable, version: 15, name: active.name, theme: expected(theme), ...added })
+    assert.deepEqual(JSON.parse(exportSet(active)), { ...portable, version: setVersion, name: active.name, theme: expected(theme), ...added })
   }
   assert.deepEqual(current(migrated.library).history[0], { ...entry, theme: expected(prior), ...added })
   const restored = current(restore(migrated.library, id, 0))
@@ -195,10 +198,10 @@ test('v8 sets and schema 9 histories inherit the former window and shortcut opac
   assert.throws(() => parseSnapshot({ ...journal, version: 9 }))
   assert.throws(() => importSet(fresh(), JSON.stringify({ ...portable, version: 9 })))
   assert.throws(() => readLibraryRow({ ...row, schema: 10 }, noWrite))
-  assert.throws(() => readLibraryRow({ ...migrated, schema: 17 }, noWrite))
+  assert.throws(() => readLibraryRow({ ...migrated, schema: setVersion + 2 }, noWrite))
 })
 
-test('v15 never silently defaults missing, disabled or malformed theme data, including history', () => {
+test('current format never silently defaults missing, disabled or malformed theme data, including history', () => {
   const lib = editTheme(fresh(), { ...themeDefaults, preset: 'moon' })
   const item = current(lib)
   const file = JSON.parse(exportSet(item))
@@ -212,12 +215,12 @@ test('v15 never silently defaults missing, disabled or malformed theme data, inc
     assert.throws(() => parseSnapshot({ ...saved, ...bad }))
     const history = [{ ...item.history[0], ...bad }]
     for (const broken of [{ ...item, ...bad }, { ...item, history }]) {
-      assert.throws(() => readLibraryRow({ schema: 16, revision: 'bad', library: { active: item.id, sets: [broken] } }, noWrite))
+      assert.throws(() => readLibraryRow({ schema: setVersion + 1, revision: 'bad', library: { active: item.id, sets: [broken] } }, noWrite))
     }
   }
 })
 
-test('v9 sets: no new files without consent; portable, journal, storage and history share v15 migration', () => {
+test('v9 sets: no new files without consent; portable, journal, storage and history share the same migration', () => {
   const start = editTheme(fresh(), custom('moon', '#5544FF', 84), true)
   const { theme, id, name, updated, settings, enabled, targets, targetsEnabled, bars, barsEnabled, themeEnabled } = current(start)
   const old = { ...theme, groups: {
@@ -231,7 +234,7 @@ test('v9 sets: no new files without consent; portable, journal, storage and hist
   const saved = readLibraryRow(raw, () => {})
   const expected = { ...old, groups: { ...old.groups, community: false, services: false, achievements: false,
     exchange: false, olympiad: false, special: false } }
-  assert.equal(saved.schema, 16)
+  assert.equal(saved.schema, setVersion + 1)
   assert.deepEqual(current(saved.library).theme, expected)
   assert.deepEqual(current(saved.library).history[0]?.theme, expected)
   assert.deepEqual(parseSnapshot(prior).theme, expected)

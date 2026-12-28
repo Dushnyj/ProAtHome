@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { version as setVersion } from '../src/sets/library.ts'
 import { highlightDefaults } from '../src/highlight/settings.ts'
 import { markerDefaults } from '../src/marker/settings.ts'
 import { themeDefaults } from '../src/theme/settings.ts'
@@ -39,8 +40,8 @@ test('bar groups, including hidden independent colors, survive other mods, histo
   assert.equal(editBars(lib, colors), lib)
   const applied = snapshot(active)
   const portable = exportSet(active)
-  assert.equal(applied.version, 15)
-  assert.equal(JSON.parse(portable).version, 15)
+  assert.equal(applied.version, setVersion)
+  assert.equal(JSON.parse(portable).version, setVersion)
   assert.deepEqual(parseSnapshot(snapshotOf(applied)), applied)
   for (const copy of [duplicate(lib, active.id), importSet(lib, portable), recover(lib, applied)]) {
     const item = current(copy)
@@ -86,7 +87,7 @@ test('v5 sets, journal snapshots and schema 6 browser rows acquire disabled bars
   const writes: string[] = []
   const row = readLibraryRow(raw, key => writes.push(key))
   assert.notEqual(row.revision, raw.revision)
-  assert.equal(row.schema, 16)
+  assert.equal(row.schema, setVersion + 1)
   assert.deepEqual(writes, ['library'])
   assert.deepEqual(raw, untouched)
   assert.deepEqual(readLibraryRow(structuredClone(row), () => assert.fail('Unexpected write')), row)
@@ -115,7 +116,7 @@ test('v6 portable, journal and schema 7 browser history retain custom bars and d
   const original = structuredClone(raw)
   const writes: string[] = []
   const row = readLibraryRow(raw, key => writes.push(key))
-  assert.equal(row.schema, 16)
+  assert.equal(row.schema, setVersion + 1)
   assert.deepEqual(writes, ['library'])
   assert.deepEqual(raw, original)
   assert.deepEqual(readLibraryRow(structuredClone(row), () => assert.fail('Unexpected write')), row)
@@ -129,8 +130,9 @@ test('v6 portable, journal and schema 7 browser history retain custom bars and d
   const restored = current(restore(row.library, id, 0))
   assert.deepEqual(restored.bars, { ...expected, main: barsDefaults.main })
   assert(!restored.barsEnabled)
-  assert.deepEqual(parseSnapshot(journal), { ...journal, version: 15, bars: expected, theme: themeDefaults, themeEnabled: false,
-    marker: markerDefaults, markerEnabled: false, highlights: highlightDefaults, highlightsEnabled: false, skillIcons: { skills: [], talents: [] }, skillIconsEnabled: false, macros: { slots: [] }, macrosEnabled: false, triggers: [], triggersEnabled: false })
+  assert.deepEqual(parseSnapshot(journal), { ...journal, version: setVersion, bars: expected, theme: themeDefaults, themeEnabled: false,
+    marker: markerDefaults, markerEnabled: false, highlights: highlightDefaults, highlightsEnabled: false, skillIcons: { skills: [], talents: [] }, skillIconsEnabled: false, macros: { slots: [] }, macrosEnabled: false, triggers: [], triggersEnabled: false,
+    systemMessages: { preset: 'standard' }, systemMessagesEnabled: false })
   assert.throws(() => parseSnapshot({ ...journal, version: 7 }))
   assert.throws(() => parseSnapshot({ ...journal, bars: colors }))
   assert.throws(() => importSet(fresh(), JSON.stringify({ ...file, version: 7 })))
@@ -157,7 +159,7 @@ test('vitality gestures are reversible and never coalesced with EXP or other fie
   assert.deepEqual(current(restore(lib, before.id, 0)).bars, before.bars)
 })
 
-test('v15 requires valid bars even in disabled groups and history; v5 rejects future fields', () => {
+test('current format requires valid bars even in disabled groups and history; v5 rejects future fields', () => {
   const lib = editBars(fresh(), colors, false)
   const item = current(lib)
   const file = JSON.parse(exportSet(item))
@@ -170,7 +172,7 @@ test('v15 requires valid bars even in disabled groups and history; v5 rejects fu
     assert.throws(() => importSet(lib, JSON.stringify({ ...file, ...override })))
     const history = [{ ...item.history[0], ...override }]
     const library = { ...lib, sets: [{ ...item, history }] }
-    assert.throws(() => readLibraryRow({ schema: 16, revision: 'bad', library }, () => assert.fail('Unexpected write')))
+    assert.throws(() => readLibraryRow({ schema: setVersion + 1, revision: 'bad', library }, () => assert.fail('Unexpected write')))
   }
   assert.throws(() => parseSnapshot({ ...snap, version: 5 }))
   assert.throws(() => importSet(lib, JSON.stringify({ ...file, version: 5 })))

@@ -21,7 +21,7 @@ import type { Engine } from './engine.ts'
 import { tr } from './i18n.ts'
 
 const single = ['cooldown', 'targets', 'bars'] as const
-export const mods = [...single, 'theme', 'marker', 'highlights', 'skillIcons', 'triggers', 'macros'] as const
+export const mods = [...single, 'theme', 'marker', 'highlights', 'skillIcons', 'triggers', 'macros', 'systemMessages'] as const
 export type Mod = typeof mods[number]
 export const packages = [...single, 'vitality', 'chat', 'community', 'tabs', 'olympiad', 'marker'] as const
 export type PackageId = typeof packages[number]
@@ -47,6 +47,7 @@ export const modTitle = (mod: Mod | PackageId) => ({
   skillIcons: tr('Иконки умений', 'Skill icons'),
   triggers: tr('Триггеры', 'Triggers'),
   macros: tr('Иконки макросов', 'Macro icons'),
+  systemMessages: tr('Системные сообщения', 'System messages'),
   marker: tr('Метка перемещения', 'Movement marker'),
   targets: tr('Индикаторы цели', 'Target indicators'),
   bars: tr('Полоски HP / MP / CP / Опыт', 'HP / MP / CP / EXP bars'),
@@ -57,7 +58,7 @@ export const modTitle = (mod: Mod | PackageId) => ({
 })[mod]
 export const switches = { cooldown: 'enabled', targets: 'targetsEnabled', bars: 'barsEnabled', theme: 'themeEnabled',
   marker: 'markerEnabled', highlights: 'highlightsEnabled', skillIcons: 'skillIconsEnabled',
-  triggers:'triggersEnabled', macros:'macrosEnabled' } as const
+  triggers:'triggersEnabled', macros:'macrosEnabled', systemMessages:'systemMessagesEnabled' } as const
 export const enabled = (mod: PackageId | Mod, set: Snapshot) => mod === 'vitality'
   ? set.barsEnabled && !standardBar(set.bars.vitality) : mod === 'chat' || isExtra(mod) ? wantsTheme(mod, set) : set[switches[mod]]
 

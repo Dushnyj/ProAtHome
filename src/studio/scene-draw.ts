@@ -36,6 +36,8 @@ export type Hit = {
 }
 export interface SceneOptions {
   panel?: BarContent
+  /** Leave SystemMsgWnd empty when the host typesets a live log at display resolution. */
+  emptySystemLog?: boolean
   /** One sheet of adjacent 25px sprites per sample row, in native HUD pixels. */
   effects?: readonly HTMLCanvasElement[]
   frame?: number

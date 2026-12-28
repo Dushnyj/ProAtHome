@@ -28,6 +28,7 @@
 | <a href="https://dushnyj.github.io/ProAtHome/#highlights"><img src="assets/mods/highlights.png" width="36" height="36" alt="Открыть: Подсветка умений и зарядов"></a> | **[Подсветка умений и зарядов](docs/studio.md#подсветка-умений-и-зарядов)**<br>Подсветка активных умений, автозаряды и вспышка при активации |
 | <a href="https://dushnyj.github.io/ProAtHome/#bars"><img src="assets/mods/bars.png" width="36" height="36" alt="Открыть: Полоски HP / MP / CP / Опыт"></a> | **[Полоски HP / MP / CP / Опыт](docs/studio.md#полоски)**<br>Цвет каждой шкалы, включая виталити, в разных окнах игры |
 | <a href="https://dushnyj.github.io/ProAtHome/#theme"><img src="assets/mods/theme.png" width="36" height="36" alt="Открыть: Темы окон"></a> | **[Темы окон](docs/studio.md#темы-окон)**<br>Радар, инвентарь, чат, кнопки и панели умений |
+| <a href="https://dushnyj.github.io/ProAtHome/#systemMessages"><img src="assets/mods/system-messages.png" width="36" height="36" alt="Открыть: Системные сообщения"></a> | **[Системные сообщения](docs/studio.md#системные-сообщения)**<br>Цвет и текст в чате, расположение и длительность уведомлений на экране |
 | <a href="https://dushnyj.github.io/ProAtHome/#marker"><img src="assets/mods/marker.png" width="36" height="36" alt="Открыть: Метка перемещения"></a> | **[Метка перемещения](docs/studio.md#метка-перемещения)**<br>Кольцо, стрелки и волна в точке назначения |
 | <a href="https://dushnyj.github.io/ProAtHome/#skillIcons"><img src="assets/mods/skill-icons.png" width="36" height="36" alt="Открыть: Иконки умений"></a> | **[Иконки умений](docs/studio.md#иконки-умений)**<br>Свои изображения и общее оформление нескольких иконок |
 | <a href="https://dushnyj.github.io/ProAtHome/#triggers"><img src="assets/mods/triggers.png" width="36" height="36" alt="Открыть: Триггеры"></a> | **[Триггеры](docs/studio.md#триггеры)**<br>Перенос выбранных баффов в отдельную строку |
@@ -36,7 +37,7 @@
 ## Первый набор
 
 1. **Примерьте тему.** Откройте [Темы окон](https://dushnyj.github.io/ProAtHome/#theme), выберите **Лунный кот** и переключитесь на **Инвентарь**. Для этого примера папка игры не нужна.
-2. **Выберите, что оставить.** Отметьте нужные элементы и включите модификацию. В новом наборе все девять модификаций выключены. Настройки сохраняются в браузере.
+2. **Выберите, что оставить.** Отметьте нужные элементы и включите модификацию. В новом наборе все модификации выключены. Настройки сохраняются в браузере.
 3. **Подключите клиент.** В Chrome или Edge на компьютере нажмите **Выбрать папку игры**. Укажите папку, внутри которой находится `SysTextures`, а не саму `SysTextures`.
 4. **Закройте игру и лаунчер.** Нажмите **Применить**, проверьте список файлов и подтвердите запись.
 

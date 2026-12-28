@@ -16,6 +16,7 @@ try {
 
   // Select by feature, not by the rendering class: a missing opt-in must fail.
   const samples: Record<Mod,string> = {
+    systemMessages:'.msg-stage canvas',
     cooldown:'.skill img,.skill canvas', targets:'.nameplate canvas,.emblem canvas',
     bars:'.bars-example canvas', theme:'.stage-picture canvas', marker:'.marker-preview canvas',
     highlights:'.hl-preset canvas,.hl-compare canvas', skillIcons:'.si-tile img[src],.si-artbox canvas,.si-types canvas',
@@ -39,7 +40,9 @@ try {
           const w = node instanceof HTMLImageElement ? node.naturalWidth : node.width
           const h = node instanceof HTMLImageElement ? node.naturalHeight : node.height
           const name = node.parentElement!.className + ' ' + w + '×' + h + ' → ' + rect.width + '×' + rect.height
-          if (mod === 'marker') {
+          if (mod === 'systemMessages') {
+            if (w !== Math.round(rect.width * devicePixelRatio) || h !== Math.round(w * 9 / 16)) report(name)
+          } else if (mod === 'marker') {
             if (w !== 2*node.clientWidth || h !== 2*node.clientHeight) report(name)
           } else if (mod === 'theme' || mod === 'bars') {
             if (w !== rect.width || h !== rect.height) report(name)

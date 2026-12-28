@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { version as setVersion } from '../src/sets/library.ts'
 import { snapshotOf } from '../src/deploy/journal.ts'
 import { states, untouchedTargets } from '../src/targets/settings.ts'
 import {
@@ -19,7 +20,8 @@ test('Legacy v12 sets keep dormant styles, never reactivate gold from imports, j
   const gold = changeStyle('gold', { ...highlightDefaults.gold, enabled: true, preset: 'glint' },
     { ...styleDefault('gold', 'glint'), color: '#427355' })
   const legacy = { highlightsEnabled: true, highlights: { ...highlightDefaults, gold } }
-  const { id, name, history, updated, skillIcons, skillIconsEnabled, macros, macrosEnabled, triggers: _triggers, triggersEnabled: _triggersEnabled, ...settings } = item
+  const { id, name, history, updated, skillIcons, skillIconsEnabled, macros, macrosEnabled, triggers: _triggers, triggersEnabled: _triggersEnabled,
+    systemMessages: _messages, systemMessagesEnabled: _messagesOn, ...settings } = item
   assert.deepEqual({ macros, macrosEnabled }, { macros: { slots: [] }, macrosEnabled: false })
   const file = JSON.stringify({ format: 'pro-at-home/set', name, version: 12, ...settings, ...legacy })
   const old = { id, name, version: 12, ...settings, ...legacy }
@@ -38,7 +40,7 @@ test('Legacy v12 sets keep dormant styles, never reactivate gold from imports, j
   assert(old.highlights.gold.enabled, 'Do not mutate a journal snapshot')
 })
 
-test('v11 stays untouched on disk and migrates once to disabled highlights in v15 in files, snapshots and history', () => {
+test('v11 stays untouched on disk and migrates once to disabled highlights across files, snapshots and history', () => {
   const { id, name, updated, settings, targets, bars, theme, marker } = current(fresh())
   const config = {
     settings, enabled: true, targets, targetsEnabled: true, bars, barsEnabled: true, theme, themeEnabled: true,
@@ -55,15 +57,16 @@ test('v11 stays untouched on disk and migrates once to disabled highlights in v1
     assert.equal(key, 'library')
     writes.push(structuredClone(value))
   })
-  const added = { highlightsEnabled: false, skillIcons: { skills: [], talents: [] }, skillIconsEnabled: false, macros: { slots: [] }, macrosEnabled: false, triggers: [], triggersEnabled: false, highlights: highlightDefaults }
+  const added = { highlightsEnabled: false, skillIcons: { skills: [], talents: [] }, skillIconsEnabled: false, macros: { slots: [] }, macrosEnabled: false, triggers: [], triggersEnabled: false,
+    systemMessages: { preset: 'standard' }, systemMessagesEnabled: false, highlights: highlightDefaults }
   assert.notEqual(next.revision, row.revision)
-  assert.equal(next.schema, 16)
+  assert.equal(next.schema, setVersion + 1)
   assert.deepEqual(row, before)
   assert.deepEqual(writes, [next])
   assert.deepEqual(readLibraryRow(writes[0], noWrite), next)
   assert.deepEqual(current(next.library), { ...item, ...added, history: [{ ...prev, ...added }] })
   const journal = snapshotOf(old)
-  const upgraded = { ...old, version: 15, ...added }
+  const upgraded = { ...old, version: setVersion, ...added }
   assert.deepEqual(parseSnapshot(journal), upgraded)
   assert.deepEqual(journal, old)
   for (const lib of [recover(fresh(), old), importSet(fresh(), JSON.stringify(file))]) {
@@ -105,7 +108,7 @@ test('All saved highlight styles fit the portable and journal limits; unrelated 
   assert.deepEqual(current(importSet(lib, portable)).highlights, changed)
   assert.deepEqual(parseSnapshot(snapshotOf(snapshot(all))), snapshot(all))
   assert.deepEqual(parseSnapshot(snapshotOf(snapshot(item))), snapshot(item))
-  assert.deepEqual(readLibraryRow({ schema: 16, revision: 'saved', library: disabled }, noWrite).library, disabled)
+  assert.deepEqual(readLibraryRow({ schema: setVersion + 1, revision: 'saved', library: disabled }, noWrite).library, disabled)
   for (const copy of [duplicate(disabled, item.id), importSet(lib, txt), recover(lib, snapshot(item))]) {
     assert.deepEqual(current(copy).highlights, changed)
     assert(!current(copy).highlightsEnabled)
@@ -135,7 +138,7 @@ test('Highlight color/slider gestures are scoped by track, preset and control, e
   assert.equal(sample('gold', 'pulse', { opacity: 63 }), 6)
 })
 
-test('v15 tab storage, undo versions, imports and journal reject invalid highlights even when disabled', () => {
+test('tab storage, undo versions, imports and journal reject invalid highlights even when disabled', () => {
   const lib = editHighlights(fresh(), highlightDefaults, true)
   const item = current(lib), file = JSON.parse(exportSet(item))
   for (const bad of [
@@ -146,7 +149,7 @@ test('v15 tab storage, undo versions, imports and journal reject invalid highlig
     assert.throws(() => parseSnapshot({ ...snapshot(item), ...bad }))
     assert.throws(() => importSet(lib, JSON.stringify({ ...file, ...bad })))
     for (const set of [{ ...item, ...bad }, { ...item, history: [{ ...item.history[0], ...bad }] }]) {
-      assert.throws(() => readLibraryRow({ schema: 16, revision: 'bad', library: { active: item.id, sets: [set] } }, noWrite))
+      assert.throws(() => readLibraryRow({ schema: setVersion + 1, revision: 'bad', library: { active: item.id, sets: [set] } }, noWrite))
     }
   }
 })

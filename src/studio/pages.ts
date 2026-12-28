@@ -15,6 +15,7 @@ declare const HIGHLIGHTS_ICON: string
 declare const SKILL_ICONS_ICON: string
 declare const TRIGGERS_ICON: string
 declare const MACROS_ICON: string
+declare const SYSTEM_MESSAGES_ICON: string
 type Category = 'combat' | 'icons' | 'interface'
 const covers: Record<Mod, { group: Category; src: string }> = {
   cooldown: { group: 'combat', src: COOLDOWN_ICON },
@@ -26,6 +27,7 @@ const covers: Record<Mod, { group: Category; src: string }> = {
   theme: { group: 'interface', src: THEME_ICON },
   marker: { group: 'interface', src: MARKER_ICON },
   macros: { group: 'icons', src: MACROS_ICON },
+  systemMessages: { group: 'interface', src: SYSTEM_MESSAGES_ICON },
 }
 
 export function home(set: sets.Outfit) {
@@ -59,9 +61,11 @@ export function outfits(lib: sets.Library, client: Client) {
   const cards = [active, ...lib.sets.filter(s => s !== active)].map(s => {
     const { changes, blocked, applied: legacyApplied } = plan(resources, s)
     const iconJob = client.iconChange(s)
-    const applied = !iconJob && !blocked && !changes.length && (legacyApplied || client.iconState === 'installed')
+    const messageJob = client.messages.change(s)
+    const applied = !iconJob && !messageJob && !blocked && !client.messages.blocked(s) && !changes.length &&
+      (legacyApplied || client.iconState === 'installed' || client.messages.applied)
     const canApply = client.root && !client.needsReconnect && !blocked && client.iconState !== 'error' &&
-      iconJob !== 'recover' && (changes.length || iconJob) && changes.every(r => r.view)
+      !client.messages.blocked(s) && iconJob !== 'recover' && (changes.length || iconJob || messageJob) && changes.every(r => r.view)
     const edited = resources.some(r => r.applied?.id === s.id)
     return `<article class="pane set-card" data-id="${s.id}">
     <div class="set-top">
@@ -149,18 +153,26 @@ export function restorePage(client: Client) {
   const managed = client.resources.filter(r => r.view?.canRestore || r.view?.canUndo)
   const restorable = managed.filter(r => r.view?.canRestore)
   const installed = client.iconState === 'installed', pending = client.iconState === 'pending'
-  const blocked = pending || client.iconState === 'error' || client.resources.some(r => r.blocked)
+  const blocked = pending || client.iconState === 'error' || client.resources.some(r => r.blocked) ||
+    client.messages.unverified || client.messages.interrupted
   const icons = installed || pending ? `<div class="recovery-file">
     <div class="recovery-name"><strong>${client.skillTitle}</strong>
     <span>${pending ? tr('Запись прервана','Interrupted write') : client.iconFiles.map(file=>file.split('/').pop()).join(' · ')}</span></div>
     ${button(pending ? 'recover-icons' : 'restore-icons',pending ? tr('Завершить откат','Finish rollback') :
       tr('Вернуть исходные','Restore originals'),'secondary','restore')}</div>` : ''
-  const list = managed.length || icons ? `<section class="pane recovery-list">
+  const dat = client.messages
+  const messages = dat.canRestore || dat.view?.canUndo ? `<div class="recovery-file">
+    <div class="recovery-name"><strong>${dat.filename}</strong><span>${modTitle('systemMessages')}</span></div>
+    <div class="actions">
+      ${button('undo-messages', tr('Отменить последнее','Undo last change'), 'bare', 'reset', dat.view?.canUndo ? '' : 'disabled')}
+      ${button('restore-messages', tr('Вернуть исходный файл','Restore base file'), 'secondary', 'restore', dat.canRestore ? '' : 'disabled')}
+    </div></div>` : ''
+  const list = managed.length || icons || messages ? `<section class="pane recovery-list">
     <div class="recovery-head"><h2>${tr('Восстановление файлов', 'File recovery')}</h2>
-      ${restorable.length + Number(installed) > 1 ? button('restore-all', tr('Восстановить всё', 'Restore all'), 'secondary', 'restore',
+      ${restorable.length + Number(installed) + Number(dat.canRestore) > 1 ? button('restore-all', tr('Восстановить всё', 'Restore all'), 'secondary', 'restore',
         blocked ? 'disabled' : '') : ''}</div>
-    ${icons}${managed.map(restoreRow).join('')}</section>` :
-    blocked || !client.resources.some(r => r.view) ? '' :
+    ${messages}${icons}${managed.map(restoreRow).join('')}</section>` :
+    blocked || (!dat.view && !client.resources.some(r => r.view)) ? '' :
       `<p class="recovery-empty">${icon('check')}${tr('Нет изменений для отката.', 'No changes to undo.')}</p>`
   return heading + `<div id="recovery">${list}${savedVersions(client.resources)}</div>`
 }

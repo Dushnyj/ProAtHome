@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { version as setVersion } from '../src/sets/library.ts'
 import { snapshotOf, readJournal } from '../src/deploy/journal.ts'
 import { barsProfile, vitalityProfile, type Profile } from '../src/deploy/profiles.ts'
 import { digest } from '../src/deploy/storage.ts'
@@ -24,26 +25,30 @@ const noWrite = () => assert.fail('Unexpected library write')
 test('v13 imports, applied snapshots, rows and history keep skill artwork but gain no macro replacements', () => {
   const firstSet = editSkillIcons(fresh(), skills, true)
   const lib = edit(firstSet, current(firstSet).settings, true)
-  const { id, name, history, updated, macros, macrosEnabled, triggers: _triggers, triggersEnabled: _triggersEnabled, ...config } = current(lib)
-  const { macros: oldMacros, macrosEnabled: oldEnabled, triggers: _t, triggersEnabled: _oldOn, ...previous } = history[0]!
+  const { id, name, history, updated, macros, macrosEnabled, triggers: _triggers, triggersEnabled: _triggersEnabled,
+    systemMessages: _messages, systemMessagesEnabled: _messagesOn, ...config } = current(lib)
+  const { macros: oldMacros, macrosEnabled: oldEnabled, triggers: _t, triggersEnabled: _oldOn,
+    systemMessages: _oldMessages, systemMessagesEnabled: _oldMessagesOn, ...previous } = history[0]!
   assert.deepEqual({ macros, macrosEnabled }, defaults)
   assert.deepEqual({ macros: oldMacros, macrosEnabled: oldEnabled }, defaults)
   const raw = { schema: 14, revision: 'old', library: { active: id, sets: [{ id, name, updated, ...config, history: [previous] }] } }
   // The earlier history version also predates both replacements.
-  const { macros: _m, macrosEnabled: _on, triggers: _old, triggersEnabled: _prev, ...first } = history[1]!
+  const { macros: _m, macrosEnabled: _on, triggers: _old, triggersEnabled: _prev,
+    systemMessages: _firstMessages, systemMessagesEnabled: _firstMessagesOn, ...first } = history[1]!
   raw.library.sets[0]!.history.push(first)
   const before = structuredClone(raw)
   const writes: unknown[] = []
   const migrated = readLibraryRow(raw, (key, value) => { assert.equal(key, 'library'); writes.push(value) })
   assert.deepEqual(raw, before)
-  assert.equal(migrated.schema, 16)
+  assert.equal(migrated.schema, setVersion + 1)
   assert.notEqual(migrated.revision, raw.revision)
   assert.deepEqual(writes, [migrated])
   assert.deepEqual(migrated.library, lib)
   assert.deepEqual(readLibraryRow(structuredClone(migrated), noWrite), migrated)
   const prior = { version: 13, id, name, ...config }
   const file = { format: 'pro-at-home/set', version: 13, name, ...config }
-  assert.deepEqual(parseSnapshot(prior), { ...prior, version: 15, ...defaults, triggers: [], triggersEnabled: false })
+  assert.deepEqual(parseSnapshot(prior), { ...prior, version: setVersion, ...defaults, triggers: [], triggersEnabled: false,
+    systemMessages: { preset: 'standard' }, systemMessagesEnabled: false })
   assert.deepEqual(current(importSet(lib, JSON.stringify(file))).skillIcons, skills)
   assert.deepEqual(current(recover(lib, prior)).macros, macroDefaults)
   assert.throws(() => parseSnapshot({ ...prior, ...defaults }))
@@ -72,7 +77,7 @@ test('macro slots are canonical, immutable and keep editable originals in disabl
     assert.deepEqual(current(other).macros, mixed)
     assert.equal(current(other).history.length, 0)
   }
-  assert.deepEqual(readLibraryRow({ schema: 16, revision: 'saved', library: structuredClone(disabled) }, noWrite).library, disabled)
+  assert.deepEqual(readLibraryRow({ schema: setVersion + 1, revision: 'saved', library: structuredClone(disabled) }, noWrite).library, disabled)
 })
 
 test('slot numbers, raw RGBA pad bits and recipes are strict, including disabled mod and undo history', () => {
@@ -96,7 +101,7 @@ test('slot numbers, raw RGBA pad bits and recipes are strict, including disabled
     assert.throws(() => importSet(lib, JSON.stringify({ ...file, ...bad })))
     assert.throws(() => parseSnapshot({ ...snapshot(item), ...bad }))
     const history = [{ ...item.history[0], ...bad }]
-    assert.throws(() => readLibraryRow({ schema: 16, revision: 'bad', library: {
+    assert.throws(() => readLibraryRow({ schema: setVersion + 1, revision: 'bad', library: {
       active: item.id, sets: [{ ...item, history }],
     } }, noWrite))
   }
@@ -147,7 +152,8 @@ test('only patch.utx can replay macro pixels; old logs keep their original bound
   await assert.rejects(log(vitalityProfile, { ...saved, macros: { slots: Array(200).fill(stock) }, text: 'A'.repeat(65536) }))
   assert.throws(() => snapshotOf({ ...saved, text: 'A'.repeat(65536) }, vitalityProfile))
   assert.throws(() => snapshotOf({ ...saved, macros: { slots: [stock, stock] } }, barsProfile))
-  const { macros, macrosEnabled, triggers: _triggers, triggersEnabled: _triggersEnabled, ...prior } = saved
+  const { macros, macrosEnabled, triggers: _triggers, triggersEnabled: _triggersEnabled,
+    systemMessages: _messages, systemMessagesEnabled: _messagesOn, ...prior } = saved
   const old = { ...prior, version: 13 }
   const journal = snapshotOf(old, vitalityProfile)
   assert.deepEqual((await log(vitalityProfile, journal)).history[0]?.snapshot, journal)

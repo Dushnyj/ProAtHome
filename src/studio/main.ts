@@ -15,6 +15,8 @@ import { highlightsHtml, bindHighlights } from './highlights.ts'
 import { bindSkillIcons, skillIconsHtml } from './skill-icons.ts'
 import { bindTriggers, triggersHtml } from './triggers.ts'
 import { bindMacros, macrosHtml } from './macros.ts'
+import { bindSystemMessages, systemMessagesHtml } from './system-messages.ts'
+import { presetName as messagePresetName } from './message-labels.ts'
 import { TargetEditor } from './targets.ts'
 import { locale, tr } from './i18n.ts'
 import { bindToolbar, heading } from './topbar.ts'
@@ -42,7 +44,7 @@ function commit(mod: Mod, next: sets.Library) {
   if (next !== library) {
     edits.record(section(mod), library, next)
     save(next)
-    if (client.resources.some(r => r.issue) || mod === 'highlights' || mod === 'macros') refreshWarning()
+    if (client.resources.some(r => r.issue) || mod === 'highlights' || mod === 'macros' || mod === 'systemMessages') refreshWarning()
   }
   return active()
 }
@@ -61,7 +63,9 @@ function status() {
   document.body.dataset.client = d?.state ?? (focused?.copy ? 'file' : 'demo')
   const { changes, blocked, applied:legacyApplied } = plan(client.resources, item)
   const iconJob = client.iconChange(item)
-  const applied = !iconJob && !changes.length && !blocked && (legacyApplied || client.iconState === 'installed')
+  const messageJob = client.messages.change(item)
+  const applied = !iconJob && !messageJob && !changes.length && !blocked && !client.messages.blocked(item) &&
+    (legacyApplied || client.iconState === 'installed' || client.messages.applied)
   const badge = $('#saved')
   badge.dataset.saved = String(saved)
   badge.innerHTML = saved ? icon('check') + tr('Набор сохранён', 'Set saved') : dirty ? tr('Не сохранено', 'Not saved') :
@@ -75,12 +79,15 @@ function status() {
   }
   const apply = $<HTMLButtonElement>('#apply')
   apply.disabled = focused?.copy ? focused.missingHighlights(item).length > 0 || focused.missingMacros(item) :
-    !!client.standalone || !client.root || client.needsReconnect || blocked || (!changes.length && !iconJob) ||
-      iconJob === 'recover' || client.iconState === 'error' || dirty
-  const reverting = (changes.length > 0 || iconJob === 'restore') && (!iconJob || iconJob === 'restore') &&
+    !!client.standalone || !client.root || client.needsReconnect || blocked || client.messages.blocked(item) ||
+      (!changes.length && !iconJob && !messageJob) ||
+      iconJob === 'recover' || client.iconState === 'error' || dirty || !!main.querySelector('.msg-settings [aria-invalid=true]')
+  const reverting = (changes.length > 0 || iconJob === 'restore' || messageJob === 'restore') &&
+    (!iconJob || iconJob === 'restore') && messageJob !== 'apply' &&
     changes.every(r => r.changeFor(item) === 'restore')
   const names = (focused?.copy ? [focused] : changes).map(r => r.filename)
   if (iconJob && !focused?.copy) names.push(...client.skillFiles(item))
+  if (messageJob && !focused?.copy) names.push(client.messages.filename)
   const files = names.join(', ')
   apply.title = focused?.copy || !files ? files : tr('Весь набор: ', 'Entire set: ') + files
   apply.innerHTML = focused?.copy ? icon('export') + (focused.mod === 'olympiad' ? tr('Скачать UGX', 'Download UGX') : tr('Скачать UTX', 'Download UTX')) :
@@ -197,6 +204,7 @@ function render() {
        </div></div>
       ${mod === 'skillIcons' ? skillIconsHtml() :
         mod === 'triggers' ? triggersHtml() :
+        mod === 'systemMessages' ? systemMessagesHtml() :
         mod === 'macros' ? macrosHtml() :
         mod === 'theme' ? themeHtml(client) :
         mod === 'highlights' ? highlightsHtml() :
@@ -213,6 +221,8 @@ function render() {
       next => commit(mod, sets.editSkillIcons(library, next)))
     else if (mod === 'triggers') bound = bindTriggers(item, client,
       next => commit(mod, sets.editTriggers(library, next)),engine)
+    else if (mod === 'systemMessages') bound = bindSystemMessages(item, client,
+      next => commit(mod, sets.editSystemMessages(library, next)), status)
     else if (mod === 'theme') bound = bindTheme(engine, item, client,
       next => commit(mod, sets.editTheme(library, next)))
     else if (mod === 'highlights') bound = bindHighlights(engine, item, client,
@@ -284,6 +294,10 @@ async function action(key: string, el: HTMLElement) {
     case 'undo':
     case 'restore-all':
     case 'restore-icons':
+    case 'restore-messages':
+    case 'undo-messages':
+    case 'recover-messages':
+    case 'archive-messages':
     case 'recover-icons':
     case 'restore': {
       if (key === 'apply' && client.standalone) return client.download(active())
@@ -302,7 +316,11 @@ async function action(key: string, el: HTMLElement) {
       const part = section(current)
       if (key === 'undo-edit') save(edits.undo(library, part))
       else {
-        const question = tr('Вернуть стандартные настройки этой модификации в наборе?', 'Reset this mod to its defaults in the set?')
+        const preset = messagePresetName(item.systemMessages.preset)
+        const question = part === 'systemMessages'
+          ? tr(`Сбросить только правки пресета «${preset}» для обоих языков? Остальные пресеты не изменятся.`,
+            `Reset only your changes to “${preset}” for both languages? Other presets will not change.`)
+          : tr('Вернуть стандартные настройки этой модификации в наборе?', 'Reset this mod to its defaults in the set?')
         if (!await dialog(tr('Сбросить настройки?', 'Reset settings?'), '<p>' + question + '</p>', tr('Сбросить', 'Reset'))) return
         if (editor() !== current || active() !== item) return
         commit(current, sets.resetSection(library, part))
@@ -377,7 +395,8 @@ function bind() {
     if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement)) return
     // Two quick gestures on the same slider are two actions. A checkpoint
     // closes the current gesture without changing the saved data.
-    if (main.contains(el) && (el.type === 'range' || el.type === 'color')) library = sets.checkpoint(library)
+    if (main.contains(el) && (el.type === 'range' || el.type === 'color' || editor() === 'systemMessages'))
+      library = sets.checkpoint(library)
     try {
       if (el.id === 'active-set') { save(sets.select(library, el.value)); render() }
       else if (el.id === 'enabled' && el instanceof HTMLInputElement) {
@@ -438,6 +457,8 @@ async function start() {
     notice(problem(e) + tr(' Изменения временные. Экспортируйте набор перед закрытием.', ' Changes are temporary. Export your set before closing.'), true)
   }
   client = new Client(engine, store)
+  client.needsMessages = () => editor() === 'systemMessages' || active().systemMessagesEnabled ||
+    page() === 'sets' || page() === 'restore'
   client.needsPackage = resource => {
     const mod = editor()
     return (mod !== undefined && owns(mod, resource.mod)) ||

@@ -1,5 +1,7 @@
 import { failure } from '../messages.ts'
 import { triggerDefaults, parseTriggers, sameTriggers, type TriggerSettings } from '../triggers/settings.ts'
+import type { MessagePresets, MessageSettings } from '../system-messages/settings.ts'
+import { compareMessages, messageDefaults, storedMessages, updateMessages } from './messages.ts'
 import { macroDefaults, parseMacros, sameMacros, type MacroSettings } from '../macro-icons/settings.ts'
 import { parseSkillIcons, sameSkillIcons, skillIconDefaults, type SkillIconSettings } from '../skill-icons/settings.ts'
 import { barDefaults, barsDefaults, groups, parseBars, stats, type Bar, type BarsSettings, type Stat } from '../bars/settings.ts'
@@ -28,6 +30,8 @@ interface Configuration {
   readonly macrosEnabled: boolean
   readonly triggers: TriggerSettings
   readonly triggersEnabled: boolean
+  readonly systemMessages: MessagePresets
+  readonly systemMessagesEnabled: boolean
 }
 
 export interface Snapshot extends Configuration {
@@ -47,8 +51,8 @@ export interface Library {
 }
 
 const format = 'pro-at-home/set'
-export const version = 15
-type Schema = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | typeof version
+export const version = 17
+type Schema = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | typeof version
 type StoredSnapshot = Snapshot & { readonly version: typeof version }
 const MAX_VERSIONS = 20
 const MAX_NAME = 64
@@ -76,6 +80,8 @@ function fields(value: unknown, keys: readonly string[]): Record<string, unknown
 // v13 stores optional RGBA replacements for exact skill ranks and talent cards.
 // v14 adds independent macro slots without changing the meaning of older artwork.
 // v15 adds trigger families with independent level selections and shared-ID approval.
+// v16 adds system message presets and bilingual chat and notification overrides.
+// v17 scopes those overrides to their selected preset, including old versions.
 export function supported(value: unknown): value is Schema {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= version
 }
@@ -90,6 +96,7 @@ function configKeys(schema: Schema) {
   if (schema >= 13) keys.push('skillIcons', 'skillIconsEnabled')
   if (schema >= 14) keys.push('macros', 'macrosEnabled')
   if (schema >= 15) keys.push('triggers', 'triggersEnabled')
+  if (schema >= 16) keys.push('systemMessages', 'systemMessagesEnabled')
   return keys
 }
 
@@ -126,6 +133,10 @@ function configuration(raw: Partial<Record<keyof Configuration, unknown>>, schem
   if (typeof triggersEnabled !== 'boolean') throw failure(
     'Не указан режим триггеров.',
     'Specify whether triggers are enabled.')
+  const systemMessagesEnabled = schema >= 16 ? raw.systemMessagesEnabled : false
+  if (typeof systemMessagesEnabled !== 'boolean') throw failure(
+    'Укажите, включены ли системные сообщения.',
+    'Specify whether system messages are enabled.')
   const highlightsEnabled = schema >= 12 ? raw.highlightsEnabled : false
   if (typeof highlightsEnabled !== 'boolean') throw failure(
     'Не указан режим подсветки умений и зарядов.',
@@ -149,7 +160,8 @@ function configuration(raw: Partial<Record<keyof Configuration, unknown>>, schem
   const skillIcons = schema >= 13 ? parseSkillIcons(raw.skillIcons) : skillIconDefaults
   const macros = schema >= 14 ? parseMacros(raw.macros) : macroDefaults
   const triggers = schema >= 15 ? parseTriggers(raw.triggers) : triggerDefaults
-  checkSetSize(skillIcons, macros, triggers)
+  const systemMessages = schema >= 16 ? storedMessages(raw.systemMessages,schema === 16) : messageDefaults
+  checkSetSize(skillIcons, macros, triggers, systemMessages)
   Object.freeze(marker.colors)
   Object.freeze(marker.visible)
   return {
@@ -160,6 +172,7 @@ function configuration(raw: Partial<Record<keyof Configuration, unknown>>, schem
     marker: Object.freeze(marker), markerEnabled,
     highlights, highlightsEnabled: highlightsEnabled && !retiredOnly,
     skillIcons, skillIconsEnabled, macros, macrosEnabled, triggers, triggersEnabled,
+    systemMessages, systemMessagesEnabled,
   }
 }
 
@@ -301,6 +314,7 @@ function initial(settings: Settings, enabled: boolean): Configuration {
     skillIcons: skillIconDefaults, skillIconsEnabled: false,
     macros: macroDefaults, macrosEnabled: false,
     triggers: triggerDefaults, triggersEnabled: false,
+    systemMessages: messageDefaults, systemMessagesEnabled: false,
   }
 }
 
@@ -363,6 +377,8 @@ function changes(a: Configuration, b: Configuration) {
   compare('skillIconsEnabled', a.skillIconsEnabled, b.skillIconsEnabled)
   compare('macrosEnabled', a.macrosEnabled, b.macrosEnabled)
   compare('triggersEnabled', a.triggersEnabled, b.triggersEnabled)
+  compare('systemMessagesEnabled', a.systemMessagesEnabled, b.systemMessagesEnabled)
+  compareMessages(a.systemMessages, b.systemMessages, compare)
   // The parser reuses trusted immutable snapshots. Sliders on other pages
   // never walk the pixel data. A rebuilt but equal selection remains a no-op.
   if (!sameSkillIcons(a.skillIcons, b.skillIcons)) keys.push(undefined)
@@ -482,6 +498,12 @@ export function editTriggers(lib: Library, triggers: TriggerSettings, enabled?: 
   return change(lib, configuration({ ...item, triggers, triggersEnabled }), false)
 }
 
+export function editSystemMessages(lib: Library, draft: MessageSettings,
+  enabled = current(lib).systemMessagesEnabled): Library {
+  const systemMessages = updateMessages(current(lib).systemMessages,draft)
+  return change(lib, configuration({ ...current(lib), systemMessages, systemMessagesEnabled: enabled }), true)
+}
+
 type Switch = { [K in keyof Configuration]: Configuration[K] extends boolean ? K : never }[keyof Configuration]
 type Section = Exclude<keyof Configuration, Switch>
 const stock = initial(defaults, false)
@@ -491,11 +513,17 @@ export function setEnabled(lib: Library, key: Switch, enabled: boolean) {
 }
 
 export function canReset(item: Outfit, key: Section) {
+  if (key === 'systemMessages') return !!item.systemMessages.overrides?.[item.systemMessages.preset]
   return changes(item, { ...item, [key]: stock[key] }).length > 0
 }
 
 export function resetSection(lib: Library, key: Section) {
   if (key === 'triggers') return editTriggers(lib, triggerDefaults)
+  if (key === 'systemMessages') {
+    const item = current(lib)
+    const systemMessages = updateMessages(item.systemMessages,{preset:item.systemMessages.preset})
+    return change(lib,configuration({...item,systemMessages}),false)
+  }
   return change(lib, configuration({ ...current(lib), [key]: stock[key] }), false)
 }
 
@@ -561,8 +589,9 @@ export const MAX_SET_BYTES = 8 * 1024 * 1024
 // Keep the full legacy allowance for names, scalar settings and other mods.
 // Count encoded bytes (including recipes and rank lists) only once per immutable
 // object, even when a slider produces dozens of snapshots containing the same art.
-const encodedBytes = new WeakMap<SkillIconSettings | MacroSettings | TriggerSettings, number>()
-function byteSize(value: SkillIconSettings | MacroSettings | TriggerSettings) {
+type SetPayload = SkillIconSettings | MacroSettings | TriggerSettings | MessagePresets
+const encodedBytes = new WeakMap<SetPayload, number>()
+function byteSize(value: SetPayload) {
   const known = encodedBytes.get(value)
   if (known !== undefined) return known
   const size = new TextEncoder().encode(JSON.stringify(value)).length
@@ -570,18 +599,19 @@ function byteSize(value: SkillIconSettings | MacroSettings | TriggerSettings) {
   return size
 }
 
-function checkSetSize(skills: SkillIconSettings, macros: MacroSettings, triggers: TriggerSettings) {
+function checkSetSize(skills: SkillIconSettings, macros: MacroSettings, triggers: TriggerSettings, messages: MessagePresets) {
   const images = skills.skills.length || skills.talents.length
-  if (!images || (!macros.slots.length && !triggers.length)) return
-  if (byteSize(skills) + byteSize(macros) + byteSize(triggers) > MAX_SET_BYTES - LEGACY_SET_BYTES)
-    throw failure('Иконки и уровни умений не помещаются в набор размером 8 МиБ.',
-      'Artwork and skill ranks do not fit in the 8 MiB set.')
+  if (!images || (!macros.slots.length && !triggers.length && messages === messageDefaults)) return
+  const extra = messages === messageDefaults ? 0 : byteSize(messages)
+  if (byteSize(skills) + byteSize(macros) + byteSize(triggers) + extra > MAX_SET_BYTES - LEGACY_SET_BYTES)
+    throw failure('Настройки не помещаются в набор размером 8 МиБ.', 'The settings do not fit in the 8 MiB set.')
 }
 
 export function exportSet(item: Snapshot): string {
   const { id: _id, ...portable } = snapshot(item)
   // Avoid indentation per level in large targeting lists.
-  const compact = portable.skillIcons.skills.length || portable.skillIcons.talents.length || portable.macros.slots.length || portable.triggers.length
+  const compact = portable.skillIcons.skills.length || portable.skillIcons.talents.length ||
+    portable.macros.slots.length || portable.triggers.length || portable.systemMessages.overrides
   return JSON.stringify({ format, ...portable }, null, compact ? 0 : 2) + '\n'
 }
 

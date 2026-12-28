@@ -1,12 +1,12 @@
 import { failure } from '../messages.ts'
-import { cooldownProfile, vitalityProfile, type Profile } from './profiles.ts'
+import { cooldownProfile, isSystemMessageProfile, vitalityProfile, type Profile } from './profiles.ts'
 import { digest, replace } from './files.ts'
 export { digest } from './files.ts'
 
 // File names never come from the user's set, from an object name or a journal path.
 const folder = '_ProAtHome'
 // This is an allocation limit, not a package version check. Only the format
-// reader can decide if a client update preserved the required textures.
+// reader can decide if a client update preserved the required entries.
 export const gameLimit = 192 * 1024 * 1024
 // patch.utx can carry 114 re-editable 32px icons (up to ~1.3 MiB per
 // snapshot). Allow room for their history without relaxing other profiles.
@@ -25,8 +25,10 @@ async function read(handle: FileSystemFileHandle, limit: number) {
   return { bytes, hash: await digest(bytes) }
 }
 
+const gameFolder = (profile: Profile) => isSystemMessageProfile(profile) ? 'Scryde' : 'SysTextures'
+
 async function game(root: Root, profile: Profile) {
-  const dir = await root.getDirectoryHandle('SysTextures')
+  const dir = await root.getDirectoryHandle(gameFolder(profile))
   return dir.getFileHandle(profile.filename)
 }
 
@@ -34,9 +36,10 @@ export async function readGame(root: Root, profile: Profile) {
   try {
     return await read(await game(root, profile), gameLimit)
   } catch (error) {
-    if (missing(error)) throw failure(
-      'Не найден SysTextures/' + profile.filename + ' в выбранной папке.',
-      'SysTextures/' + profile.filename + ' was not found in the selected folder.')
+    if (missing(error)) {
+      const path = gameFolder(profile) + '/' + profile.filename
+      throw failure('Не найден ' + path + ' в выбранной папке.', path + ' was not found in the selected folder.')
+    }
     throw error
   }
 }
@@ -134,6 +137,6 @@ export async function writeGame(root: Root, bytes: Bytes, revision: string, befo
     if ((await readGame(root, profile)).hash !== before) throw staleError()
   })
   if ((await readGame(root, profile)).hash !== after) throw failure(
-    'Записанный UTX не совпадает с результатом сборки.',
-    'The saved UTX differs from the generated package.')
+    'Записанный файл ' + profile.filename + ' не совпадает с результатом сборки.',
+    'The saved file ' + profile.filename + ' differs from the generated file.')
 }
