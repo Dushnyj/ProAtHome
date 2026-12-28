@@ -69,7 +69,7 @@ try {
     await ready()
     assert(!await enabled.isChecked())
     assert(await preset('standard').isChecked())
-    assert.equal(await q('label.marker-card').count(), markerPresets.length)
+    assert.equal(await q('label.marker-card').count(), 16, 'Two complete desktop rows')
     for (const key of markerParts) assert(await part(key).isChecked())
     assert(await slider('brightness').isEnabled())
     await side('stock').click()
@@ -157,13 +157,31 @@ try {
       await q('#site-language-menu [data-value=' + lang + ']').click()
       await q('html[lang=' + lang + '] #marker-editor[data-ready=true]').waitFor()
       assert.equal(await q('main h1').innerText(), lang === 'ru' ? 'Метка перемещения' : 'Movement marker')
-      for (const width of [320, 390, 768, 1024, 1280, 1920]) {
-        await page.setViewportSize({ width, height: width === 1280 ? 720 : 900 })
+      const note = await q('.marker-note').innerText()
+      assert.match(note, lang === 'ru' ? /купленные в игровом магазине/ : /purchased in the in-game shop/)
+      assert.match(note, lang === 'ru' ? /общих текстур/ : /share these textures/)
+      for (const [width, height] of [[320, 640], [390, 844], [768, 900], [960, 768], [1024, 768], [1280, 720],
+        [1366, 768], [1440, 900], [1920, 930]] as const) {
+        await page.setViewportSize({ width, height })
         await ready()
-        const clipped = await q('#shell, header, main, #body, #marker-editor, .marker-card').evaluateAll(nodes =>
+        const rows = await q('.marker-card').evaluateAll(cards => {
+          const counts = new Map<number, number>()
+          for (const card of cards) {
+            const y = card.getBoundingClientRect().top
+            counts.set(y, (counts.get(y) ?? 0) + 1)
+          }
+          return [...counts.values()]
+        })
+        const columns = width > 950 ? 8 : width <= 365 ? 2 : 4
+        assert.deepEqual(rows, Array(16 / columns).fill(columns), lang + ' marker rows at ' + width)
+        if (columns === 8) {
+          const overflow = await q('#body').evaluate(el => el.scrollHeight - el.clientHeight)
+          assert(overflow <= 1, lang + ' marker page overflows at ' + width + '×' + height)
+        }
+        const clipped = await q('#shell, header, main, #body, #marker-editor, .marker-card, .marker-note').evaluateAll(nodes =>
           nodes.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.id || el.className))
         assert.deepEqual(clipped, [], 'Clipped ' + lang + ' marker controls at ' + width)
-        if (width === 390 || width === 1280) await shot(lang + '-' + width)
+        if (width === 390 || width === 1366 || width === 1920) await shot(lang + '-' + width)
       }
     }
     await page.setViewportSize({ width: 1440, height: 900 })

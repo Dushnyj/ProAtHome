@@ -73,6 +73,30 @@ test('All marker presets have distinct ornaments independent of palette, with ce
   assert(blank.every(v => !v))
 })
 
+test('second-row designs have distinct masks on every layer and stay inside the sprite at maximum scale', () => {
+  const row = markerPresets.slice(8)
+  assert.equal(row.length, 8)
+  for (const part of markerParts) {
+    const side = markerSide(part)
+    const blank = new Uint8Array(side ** 2 * 4)
+    const masks: Buffer[] = []
+    for (const preset of row) {
+      const style = { ...markerDefaults, size: 110, preset, colors: { ...markerDefaults.colors, [part]: '#FFFFFF' } }
+      const pixels = paintMarker(part, style, side, blank)
+      const mask = Buffer.alloc(side ** 2)
+      for (let i = 0; i < mask.length; i++) {
+        mask[i] = Number(pixels[4 * i]! >= 64)
+        const x = i % side, y = Math.floor(i / side)
+        if (x === 0 || y === 0 || x === side - 1 || y === side - 1)
+          assert.equal(mask[i], 0, preset + ': clipped ' + part)
+      }
+      assert(mask.includes(1), preset + ': missing ' + part)
+      assert(!masks.some(other => other.equals(mask)), preset + ': repeated ' + part)
+      masks.push(mask)
+    }
+  }
+})
+
 test('Rendering a small draft does not poison the native-size field cache or vice versa', () => {
   const render = (side: number, style: MarkerSettings) => paintMarker('ring', style, side, new Uint8Array(side ** 2 * 4))
   render(128, { ...orbit, preset: 'compass' })

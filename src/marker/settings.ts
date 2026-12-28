@@ -2,7 +2,10 @@ import { failure } from '../messages.ts'
 
 export const markerParts = ['ring', 'arrows', 'glow', 'flash'] as const
 export type MarkerPart = typeof markerParts[number]
-export const markerPresets = ['standard', 'orbit', 'compass', 'lunar', 'lotus', 'rune', 'pulse', 'eclipse'] as const
+export const markerPresets = [
+  'standard', 'orbit', 'compass', 'lunar', 'lotus', 'rune', 'pulse', 'eclipse',
+  'frost', 'flame', 'laurel', 'vortex', 'blades', 'moth', 'beacon', 'seraph',
+] as const
 export type MarkerPreset = typeof markerPresets[number]
 export const markerLimits = { brightness: [0, 180], size: [55, 110], glow: [0, 160], flash: [0, 150] } as const
 export type MarkerSlider = keyof typeof markerLimits

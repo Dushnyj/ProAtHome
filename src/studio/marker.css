@@ -23,10 +23,10 @@
 .marker-preview [data-marker-play]{color:var(--accent)}
 .marker-preview [data-marker-time]{width:0}
 .marker-presets{grid-area:presets}
-.marker-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;margin:9px 0 2px}
+.marker-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;margin-top:9px}
 .marker-grid .marker-card{min-width:0;padding:4px 1px 8px;gap:0;isolation:isolate}
 .marker-card canvas{
-  width:100%;height:clamp(72px,11vh,118px);object-fit:contain;display:block;
+  width:100%;height:clamp(64px,calc(30vh - 188px),118px);object-fit:contain;display:block;
   mix-blend-mode:screen;pointer-events:none
 }
 .marker-card>span{text-align:center;line-height:1.35}
@@ -44,20 +44,29 @@
 .marker-options .range input{width:0}
 .marker-note{grid-area:note;align-items:flex-start;font-size:12px;line-height:1.55;color:var(--muted);padding:0 3px}
 .marker-note .icon{margin-top:2px;flex:none}
-@media(min-width:841px) and (max-height:790px){
-  #content:has(#marker-editor){padding-bottom:8px}
-  .marker-preview canvas{aspect-ratio:1/0.40}
-  .marker-options .field,.marker-part{min-height:34px}
+.marker-note>div{display:flex;flex-wrap:wrap;gap:3px 16px}
+.marker-note p:first-child{color:var(--soft)}
+@media(min-width:841px) and (max-height:900px){
+  #content:has(#marker-editor){padding-block:8px}
+  #content:has(#marker-editor) .editor-heading{margin-bottom:8px}
+  #marker-editor{row-gap:7px}
+  .marker-preview canvas{aspect-ratio:1/0.35}
+  .marker-options .field,.marker-part{min-height:clamp(31px,5vh - 5px,40px)}
   .marker-preview .timeline{padding-block:4px}
   .marker-options hr{margin:7px 0}
   .marker-grid .marker-card{padding:2px 0 5px}
   .marker-grid{margin-top:6px}
 }
+@media(min-width:951px) and (max-height:780px){
+  #marker-editor .fields{padding-block:7px 5px}
+  .marker-options hr{margin-block:4px}
+  .marker-grid .marker-card{padding-block:0 3px}
+}
 @media(max-width:1110px){
   #marker-editor{grid-template-columns:minmax(0,1fr) minmax(316px,.8fr);gap:8px}
   .marker-grid{gap:5px}
   .marker-grid .variant{font-size:11px}
-  .marker-card canvas{height:clamp(64px,7vw,85px)}
+  .marker-card canvas{height:clamp(62px,30vh - 188px,7vw)}
   .marker-grid .marker-card>.icon{width:12px;height:12px;right:2px;top:2px}
   .marker-preview .preview-head{gap:4px}
 }
@@ -74,4 +83,4 @@
   .marker-part{grid-template-columns:minmax(96px,1fr) minmax(115px,1.25fr) 24px;gap:4px}
   .marker-options .range{width:52%}
 }
-@media(max-width:365px){.marker-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:365px){.marker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

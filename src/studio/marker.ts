@@ -73,10 +73,13 @@ export function markerHtml(item: Outfit, connected: boolean) {
         ${markerParts.map(partRow).join('')}
         <hr><h2>${settings()}</h2>${sliders.map(slider).join('')}
       </fieldset>
-      <div class="marker-note">${icon('info')}<span>${tr(
-        'Метка делит текстуры с другими эффектами. Их вид тоже может измениться.',
-        'The marker shares textures with other effects. Their appearance may change too.')}</span></div>
     </div>
+    <aside class="marker-note">${icon('info')}<div>
+      <p>${tr('Модификация не меняет метки, купленные в игровом магазине.',
+        'This mod doesn’t change markers purchased in the in-game shop.')}</p>
+      <p>${tr('Из-за общих текстур могут измениться и другие эффекты.',
+        'Other effects that share these textures may also change.')}</p>
+    </div></aside>
   </div>`
 }
 

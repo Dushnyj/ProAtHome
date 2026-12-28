@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { highlightDefaults } from '../src/highlight/settings.ts'
 import { snapshotOf } from '../src/deploy/journal.ts'
-import { markerDefaults, type MarkerSettings } from '../src/marker/settings.ts'
+import { markerDefaults, markerPresets, type MarkerSettings } from '../src/marker/settings.ts'
 import {
   checkpoint, create, current, duplicate, editMarker, editTheme, exportSet, fresh, importSet,
   parseSnapshot, recover, restore, snapshot,
@@ -48,6 +48,17 @@ test('marker settings survive disabled edits, independent mods, history, portabl
       assert(restored.themeEnabled)
       assert.equal(restored.history.length, 0)
     }
+  }
+})
+
+test('all 16 marker designs survive set export and import with custom ink and hidden layers', () => {
+  assert.equal(new Set(markerPresets).size, 16)
+  for (const preset of markerPresets) {
+    const settings = { ...marker, preset }
+    const item = current(editMarker(fresh(), settings, true))
+    const restored = current(importSet(fresh(), exportSet(item)))
+    assert.deepEqual(restored.marker, settings)
+    assert.equal(restored.markerEnabled, true)
   }
 })
 

@@ -12,6 +12,14 @@ export const palettes: Record<MarkerPreset, Ink> = {
   rune:     { ring: '#FF5725', arrows: '#FFCD55', glow: '#EC351C', flash: '#FF864D' },
   pulse:    { ring: '#FF486D', arrows: '#FFEBED', glow: '#CF194B', flash: '#FF8199' },
   eclipse:  { ring: '#FF7ECA', arrows: '#FFD476', glow: '#A231D3', flash: '#FCAF71' },
+  frost:    { ring: '#458EFF', arrows: '#98F6FF', glow: '#2787F5', flash: '#CBFCFF' },
+  flame:    { ring: '#FF4217', arrows: '#FFAB30', glow: '#FB2814', flash: '#FFE079' },
+  laurel:   { ring: '#FFDA66', arrows: '#9FF665', glow: '#2CC56A', flash: '#FFE58A' },
+  vortex:   { ring: '#8170FF', arrows: '#40EDFF', glow: '#443BFD', flash: '#B2EAFF' },
+  blades:   { ring: '#FF2644', arrows: '#FFDFCB', glow: '#D61B30', flash: '#FF4146' },
+  moth:     { ring: '#A367FF', arrows: '#FF8AD6', glow: '#962BEC', flash: '#FFC4EF' },
+  beacon:   { ring: '#1AE3B0', arrows: '#BEFF6C', glow: '#00BBA9', flash: '#EDFF9F' },
+  seraph:   { ring: '#FFB42F', arrows: '#FFF2C8', glow: '#E48025', flash: '#FFCE45' },
 }
 
 const { max, min, hypot, exp } = Math
@@ -35,16 +43,39 @@ function plate(src: string, side: number) {
   return result
 }
 
+// The game expands the wave and pulses the core independently. Keep the
+// secondary crest inside the main one, leaving the central glyph readable.
+type Aura = { width: number; echo: number; core: number }
+const auras: Partial<Record<MarkerPreset, Aura>> = {
+  frost:  { width: .033, echo: .36, core: .15 },
+  flame:  { width: .090, echo: .00, core: .32 },
+  laurel: { width: .043, echo: .15, core: .20 },
+  vortex: { width: .064, echo: .43, core: .25 },
+  blades: { width: .036, echo: .00, core: .13 },
+  moth:   { width: .075, echo: .12, core: .28 },
+  beacon: { width: .028, echo: .54, core: .18 },
+  seraph: { width: .051, echo: .28, core: .23 },
+}
+
 function atmosphere(part: 'glow' | 'flash', preset: MarkerPreset, side: number) {
   const result = new Float32Array(side * side)
-  const width = preset === 'pulse' ? .036 : preset === 'orbit' ? .055 : .084
+  const aura = auras[preset]
+  const width = aura?.width ?? (preset === 'pulse' ? .036 : preset === 'orbit' ? .055 : .084)
   for (let i = 0; i < result.length; i++) {
     const x = ((i % side) + .5) * 2 / side - 1, y = (Math.floor(i / side) + .5) * 2 / side - 1
     const r = hypot(x, y)
     if (r > .9) continue
-    const d = (r - .59) / width
-    result[i] = part === 'glow' ? .65 * exp(-d * d) + .22 * exp(-.28 * d * d) :
-      .68 * exp(-r * r * 9) + .26 * exp(-Math.abs(r - .2) * 44)
+    if (part === 'glow') {
+      const d = (r - .59) / width
+      const inner = (r - .45) / (width * .65)
+      result[i] = .65 * exp(-d * d) + .22 * exp(-.28 * d * d) +
+        (aura?.echo ? aura.echo * exp(-inner * inner) : 0)
+    } else if (aura) {
+      const d = r / aura.core
+      result[i] = .84 * exp(-d * d) + .21 * exp(-Math.abs(d - 1) * 9)
+    } else {
+      result[i] = .68 * exp(-r * r * 9) + .26 * exp(-Math.abs(r - .2) * 44)
+    }
   }
   return result
 }
