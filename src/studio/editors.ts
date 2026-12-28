@@ -1,6 +1,7 @@
 import * as sets from '../sets/index.ts'
 import type { Settings } from '../cooldown/settings.ts'
 import type { Client } from './client.ts'
+import { editorPacks } from './editor-assets.ts'
 import type { Engine } from './engine.ts'
 import type { Mod } from './mods.ts'
 import { $, button } from './dom.ts'
@@ -31,6 +32,16 @@ type Editor = (context: Context) => BoundEditor
 // Only resolve a factory here. The router checks that the navigation is
 // still current before supplying a fresh set, file state or any DOM nodes.
 export async function loadEditor(mod: Mod, engine: Engine): Promise<Editor> {
+  const scope = editorPacks[mod]
+  if (!scope) return factory(mod, engine)
+  const [open] = await Promise.all([
+    factory(mod, engine),
+    import('../theme/references.ts').then(ref => ref.ensureThemePacks(scope)),
+  ])
+  return open
+}
+
+async function factory(mod: Mod, engine: Engine): Promise<Editor> {
   switch (mod) {
     case 'macros': {
       const { macrosHtml, bindMacros } = await import('./macros.ts')

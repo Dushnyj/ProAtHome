@@ -2,6 +2,7 @@ import * as sets from '../sets/index.ts'
 import { parseSettings, type Settings } from '../cooldown/settings.ts'
 import { Client } from './client.ts'
 import { Engine } from './engine.ts'
+import { editorProgress, warmEditors } from './editor-loading.ts'
 import { loadEditor, type BoundEditor } from './editors.ts'
 import { icon } from './art.ts'
 import { $, button, dialog, download, esc, notice, option, problem, when } from './dom.ts'
@@ -138,9 +139,11 @@ type Editor = Awaited<ReturnType<typeof loadEditor>>
 const loaded = new Map<Mod, Editor>()
 const loading = new Map<Mod, Promise<Editor>>()
 let navigation = 0
+let stopWarmup: (() => void) | undefined
 
 function prepare(mod: Mod, ticket: number) {
-  main.innerHTML = `<p class="route-status" role="status">${esc(modTitle(mod))} · ${tr('Загрузка…', 'Loading…')}</p>`
+  main.innerHTML = `<p class="route-status" role="status">${esc(modTitle(mod))} · <span data-loading>${tr('Загрузка…', 'Loading…')}</span></p>`
+  editorProgress(main.querySelector<HTMLElement>('[data-loading]')!, mod)
   const task = loading.get(mod) ?? loadEditor(mod, engine)
   loading.set(mod, task)
   guard(async () => {
@@ -166,6 +169,8 @@ let bound: BoundEditor | undefined
 function render() {
   if (!initialized) return
   const ticket = ++navigation
+  stopWarmup?.()
+  stopWarmup = undefined
   bound?.dispose?.()
   bound = undefined
   visible.disconnect()
@@ -199,7 +204,10 @@ function render() {
   }
   else if (route === 'restore') main.innerHTML = restorePage(client)
   else if (route === 'settings') main.innerHTML = settingsPage(client)
-  else if (!mod) main.innerHTML = home(item)
+  else if (!mod) {
+    main.innerHTML = home(item)
+    stopWarmup = warmEditors(mods.filter(m => enabled(m, item)))
+  }
   else {
     const open = loaded.get(mod)
     if (!open) {

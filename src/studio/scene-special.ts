@@ -1,5 +1,5 @@
 import { cyan, gold, grey, icon, slice, white, type Icon, type ScenePainter as Painter } from './scene-draw.ts'
-import { state } from './scene-windows.ts'
+import { state } from './scene-controls.ts'
 import { tr } from './i18n.ts'
 
 // Window, template and row dimensions from the original client layout.

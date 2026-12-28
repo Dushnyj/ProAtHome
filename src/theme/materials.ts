@@ -1,6 +1,4 @@
-import { unzlibSync } from 'fflate'
 import { decode } from 'utx-engine/native'
-import { failure } from '../messages.ts'
 import { brush, clear, retain, panel, trim, accent, decor, button, slot } from './artwork.ts'
 import { shader } from './moon-paint.ts'
 import { olympiadPaint } from './olympiad-paint.ts'
@@ -10,32 +8,14 @@ import { moonRadar } from './moon-radar.ts'
 import { moonSlots } from './moon-slots.ts'
 import { moonFrame } from './moon-frame.ts'
 import { engrave } from './inlay.ts'
-import stock from './stock.json' with { type: 'json' }
+import { native } from './references.ts'
 import { standardTheme, type ColorKey, type ThemePreset, type ThemeSettings } from './settings.ts'
-import { materials, type Material } from './material-index.ts'
+import type { Material } from './material-index.ts'
 
 export { materials, type Material, type ThemeFile } from './material-index.ts'
 
-let payload: Uint8Array | undefined
+export { native }
 const cache = new Map<Material, Uint8Array>()
-
-export function native(m: Material, level = 0) {
-  if (!payload) {
-    const buffer = atob(stock.data)
-    const packed = new Uint8Array(buffer.length)
-    for (let i = 0; i < buffer.length; i++) packed[i] = buffer.charCodeAt(i)
-    const bytes = unzlibSync(packed)
-    const last = materials.at(-1)!
-    const end = last.mips?.at(-1) ?? last
-    if (bytes.length !== end.offset + end.length) {
-      throw failure('Повреждены эталоны окон.', 'Invalid window reference data.')
-    }
-    payload = bytes
-  }
-  const part = level === 0 ? m : m.mips?.[level - 1]
-  if (!part) throw RangeError('Missing reference level: ' + m.path + ':' + level)
-  return payload.slice(part.offset, part.offset + part.length)
-}
 
 // Borrowed immutable-by-contract reference. Paint always uses a fresh buffer for edits.
 export function stockPixels(m: Material) {

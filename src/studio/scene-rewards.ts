@@ -1,7 +1,7 @@
 import { artwork, gold, grey, icon, white, type Icon, type ScenePainter as Painter } from './scene-draw.ts'
 import samples from '../../assets/theme/hud-samples.json' with { type: 'json' }
 import { desktop } from './scene-layout.ts'
-import { state } from './scene-windows.ts'
+import { state } from './scene-controls.ts'
 import { tr } from './i18n.ts'
 import { rail } from './scene-game.ts'
 import { origin } from './window-geometry.ts'

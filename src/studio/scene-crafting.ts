@@ -1,4 +1,5 @@
-import { cyan, gold, grey, icon, sprite, white, type Icon, type ScenePainter as Painter } from './scene-draw.ts'
+import { cyan, gold, grey, icon, white, type Icon, type ScenePainter as Painter } from './scene-draw.ts'
+import { sprite } from './scene-sprites.ts'
 import { origin } from './window-geometry.ts'
 import { tr } from './i18n.ts'
 

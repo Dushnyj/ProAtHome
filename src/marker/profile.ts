@@ -5,6 +5,7 @@ import { markerParts, type MarkerPart } from './settings.ts'
 
 export const filename = 'GamekitEffectsTextures.utx'
 export const originalHash = '024087252404292304eaa7af1fd5545be125d3c275d15b1ad57715cbad66ecfa'
+export const markerDraftSide = 128
 export const markerSide = (part: MarkerPart) => part === 'ring' ? 512 : 256
 export const pixelBytes = markerParts.reduce((n, k) => n + markerSide(k) ** 2 * 4, 0)
 export const paths: Record<MarkerPart, string> = {

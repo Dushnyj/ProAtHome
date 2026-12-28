@@ -1,6 +1,6 @@
 import { cyan, gold, grey, white, type ScenePainter as Painter } from './scene-draw.ts'
 import { tr } from './i18n.ts'
-import { state, tabLine } from './scene-windows.ts'
+import { state, tabLine } from './scene-controls.ts'
 import { origin } from './window-geometry.ts'
 
 export const signsLayout = {

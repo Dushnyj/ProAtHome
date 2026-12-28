@@ -1,5 +1,4 @@
-import { unzlibSync } from 'fflate'
-import artwork from '../../assets/marker/artwork.json' with { type: 'json' }
+import { mask } from './masks.ts'
 import type { MarkerPart, MarkerPreset, MarkerSettings } from './settings.ts'
 
 type Ink = Record<MarkerPart, string>
@@ -24,24 +23,6 @@ export const palettes: Record<MarkerPreset, Ink> = {
 
 const { max, min, hypot, exp } = Math
 const sat = (v: number) => min(1, max(0, v))
-
-// Downsample the full-resolution masks by area for the preview. Never
-// rescale that preview for writing.
-function plate(src: string, side: number) {
-  const values = unzlibSync(Uint8Array.from(atob(src), c => c.charCodeAt(0)))
-  const scale = Math.sqrt(values.length) / side
-  if (!Number.isInteger(scale) || scale < 1) throw Error('Invalid marker mask scale')
-  const result = new Float32Array(side * side)
-  for (let y = 0, index = 0; y < side; y++) for (let x = 0; x < side; x++, index++) {
-    let light = 0
-    for (let v = 0; v < scale; v++) {
-      const row = ((y * scale + v) * side + x) * scale
-      for (let u = 0; u < scale; u++) light += values[row + u]!
-    }
-    result[index] = light / (255 * scale * scale)
-  }
-  return result
-}
 
 // The game expands the wave and pulses the core independently. Keep the
 // secondary crest inside the main one, leaving the central glyph readable.
@@ -84,7 +65,7 @@ function master(part: MarkerPart, preset: Exclude<MarkerPreset, 'standard'>, sid
   const last = shapes.get(part)
   if (last?.preset === preset && last.values.length === side * side) return last.values
   const values = part === 'ring' || part === 'arrows'
-    ? plate(artwork[preset][part], side) : atmosphere(part, preset, side)
+    ? mask(preset, part, side) : atmosphere(part, preset, side)
   shapes.set(part, { preset, values })
   return values
 }

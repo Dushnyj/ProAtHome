@@ -13,8 +13,7 @@ import { ScenePainter, type BarContent, type SceneOptions, type SlotVisual } fro
 import { paintShortcuts, chargeCell, hasShortcut, skillCell } from './scene-game.ts'
 import { tile, previewTextures, type Side } from './theme-textures.ts'
 import { clipFrame, counter, firstSlot, highlightBank, panelContent, sampleStates, sampleTrack, skillNames, shotNames, trackFile } from './highlight-panel.ts'
-
-declare const THEME_SKY: string
+import { skyCity } from './theme-sky.ts'
 
 export function stageHtml() {
   const title = tr('Игровая панель', 'Shortcut bar')
@@ -104,9 +103,7 @@ export function bindStage(root: HTMLElement, engine: Engine, initial: Outfit, cl
   engine.render(initial.enabled && (!single || single === 'cooldown') ? initial.settings : null, cooldownIndex)
   // The source is a square atlas. Its bottom 256px are padding, especially
   // noticeable when the vertical bar occupies a tall, narrow viewport.
-  const sky = new Image()
-  sky.src = THEME_SKY
-  void sky.decode().then(() => {
+  void skyCity().then(sky => {
     if (!disposed) $<HTMLCanvasElement>('.hl-sky', root).getContext('2d')!.drawImage(sky, 0, 0)
   }).catch(e => { if (!disposed) notice(problem(e), true) })
   const defaultZoom = { silver: '4', shot: '4', flash: '2' }

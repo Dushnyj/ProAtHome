@@ -7,6 +7,7 @@ import { filename, levelSize, manifest, markerSide, pixelBytes } from './profile
 import { markerParts, parseMarker, standardMarker, type MarkerPart, type MarkerSettings } from './settings.ts'
 import { paintMarker } from './render.ts'
 
+export { prepareMarker } from './masks.ts'
 export { filename, originalHash } from './profile.ts'
 export { markerDefaults, parseMarker, type MarkerSettings } from './settings.ts'
 

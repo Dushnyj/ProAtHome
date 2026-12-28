@@ -153,6 +153,21 @@ try {
     await warm.goto(server.url+'#theme')
     await preview(warm,'theme')
     assert.deepEqual(server.hits.slice(last).filter(hit=>hit.path !== '/ProAtHome/'),[])
+    // The portable build has a single reference archive. Exercise every
+    // renderer with the web manifest too, including the deferred atlases.
+    const windows = warm.locator('[data-stage=window]')
+    const ids = await windows.locator('option').evaluateAll(nodes=>
+      nodes.map(n=>(n as HTMLOptionElement).value).filter(Boolean))
+    for (const button of await warm.locator('button[data-scene]').all()) {
+      await button.click()
+      await warm.locator('.theme-stage[data-ready=true]').waitFor()
+    }
+    for (const scene of ids) {
+      await windows.selectOption(scene)
+      await warm.locator('.theme-stage[data-ready=true]').waitFor()
+      assert.equal(await windows.inputValue(),scene)
+    }
+    assert.equal(errors.length,0,errors.join('\n'))
     await context.close()
 
     const race = watch(await browser.newPage(options))
@@ -173,7 +188,12 @@ try {
         race.waitForRequest('**/*.js'),
         race.locator('.mod-card[href="#theme"]').click(),
       ])
-      await race.locator('main [role=status]').waitFor()
+      // The held entry is counted only on completion. Its dependencies can
+      // still finish in parallel; the route must remain navigable meanwhile.
+      await race.waitForFunction(() => {
+        const bar = document.querySelector<HTMLProgressElement>('main [role=status] progress')
+        return bar && bar.value > 0 && bar.value < bar.max
+      })
       await race.locator('nav [href="#home"]').click()
       await home(race)
       release()
@@ -190,6 +210,31 @@ try {
       release()
     }
     await race.close()
+
+    // The idle queue must work without running a worker or accessing a folder.
+    // Run a metered context alongside the normal one over the same idle period.
+    const metered = watch(await browser.newPage(options))
+    await metered.addInitScript(() => Object.defineProperty(navigator, 'connection', {
+      value: { effectiveType:'4g', saveData:true },
+    }))
+    await metered.goto(server.url+'#home')
+    await home(metered)
+    const speculative: string[] = []
+    metered.on('request',req=>speculative.push(req.url()))
+    const idle = watch(await browser.newPage(options))
+    await idle.addInitScript(() => Object.defineProperty(navigator, 'connection', {
+      value: { effectiveType:'4g', saveData:false },
+    }))
+    await idle.goto(server.url+'#home')
+    await home(idle)
+    const first = await idle.waitForRequest('**/*.js')
+    await first.response()
+    assert.equal(idle.workers().length,0)
+    assert.deepEqual(speculative,[])
+    await metered.close()
+    await idle.locator('.mod-card[href="#bars"]').click()
+    await preview(idle,'bars')
+    await idle.close()
 
     // A cached document can still reference a chunk removed by a later Pages
     // deployment. Simulate one such 404 and confirm reload keeps the deep link.

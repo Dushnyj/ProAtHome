@@ -1,5 +1,6 @@
-import { cyan, gold, grey, icon, sprite, white, type Icon, type ScenePainter as Painter } from './scene-draw.ts'
-import { scroll, state } from './scene-windows.ts'
+import { cyan, gold, grey, icon, white, type Icon, type ScenePainter as Painter } from './scene-draw.ts'
+import { sprite } from './scene-sprites.ts'
+import { scroll, state } from './scene-controls.ts'
 import { tr } from './i18n.ts'
 
 // Client rectangles, not the smaller comparison crops from ThemeProof.java.

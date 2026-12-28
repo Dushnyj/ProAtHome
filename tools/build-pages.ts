@@ -5,6 +5,12 @@ import { gzipSync } from 'node:zlib'
 import { build, type Metafile } from 'esbuild'
 import { decode, encode } from 'fast-png'
 import { resize } from 'utx-engine/transfer'
+import { editorPacks, type EditorManifest } from '../src/studio/editor-assets.ts'
+import type { Mod } from '../src/studio/mods.ts'
+import { previewPacks } from '../src/theme/reference-layout.ts'
+import { themePacks } from './theme-packs.ts'
+import { skillArtPlugin } from './skill-art.ts'
+import { markerAssets } from './marker-assets.ts'
 import type { WorkerName } from '../src/studio/worker-factory.ts'
 
 const workers: Record<WorkerName, string> = {
@@ -35,6 +41,43 @@ function startupFiles(meta: Metafile, main: string) {
   return [...files]
 }
 
+// Use the bundler graph rather than hard-coding chunk filenames. An editor
+// only needs its static imports and its initial preview, never all subviews.
+function editorManifest(meta: Metafile, startup: string[], entry: (src: string) => string,
+  assets: Map<string, Uint8Array>): EditorManifest {
+  const sources: Record<Mod, string> = {
+    cooldown: 'preview', targets: 'targets', bars: 'bars', theme: 'theme', marker: 'marker',
+    highlights: 'highlights', skillIcons: 'skill-icons', triggers: 'triggers', macros: 'macros',
+    systemMessages: 'system-messages',
+  }
+  const initial = new Set(startup)
+  const files: EditorManifest['files'] = []
+  const index = new Map<string, number>()
+  const editors = {} as EditorManifest['editors']
+  for (const mod of Object.keys(sources) as Mod[]) {
+    const ids = new Set<number>()
+    function visit(file: string) {
+      if (initial.has(file)) return
+      let id = index.get(file)
+      if (id === undefined) {
+        id = files.push([url(file), gzipSync(assets.get(basename(file))!).length]) - 1
+        index.set(file, id)
+      }
+      if (ids.has(id)) return
+      ids.add(id)
+      for (const dep of meta.outputs[file]!.imports) if (dep.kind === 'import-statement') visit(dep.path)
+    }
+    visit(entry('src/studio/' + sources[mod] + '.ts'))
+    const scope = editorPacks[mod]
+    if (scope) {
+      visit(entry('src/theme/references.ts'))
+      for (const pack of previewPacks[scope]) visit(entry('theme-pack:' + pack))
+    }
+    editors[mod] = [...ids]
+  }
+  return { files, editors }
+}
+
 export async function buildPages(template: string, define: Record<string, string>, covers: [string, Buffer][]) {
   const assets = new Map<string, Uint8Array>()
   const primary: string[] = []
@@ -61,6 +104,7 @@ export async function buildPages(template: string, define: Record<string, string
   const result = await build({
     entryPoints: { main: 'src/studio/main.ts', ...workers }, outdir,
     entryNames: 'assets/[name]-[hash]', chunkNames: 'assets/chunk-[hash]',
+    plugins: [themePacks, markerAssets, skillArtPlugin()],
     bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2023',
     write: false, charset: 'utf8', metafile: true, minify: true,
     define: { ...define, MOD_COVERS: JSON.stringify(Object.fromEntries(images)) },
@@ -75,6 +119,8 @@ export async function buildPages(template: string, define: Record<string, string
   const startup = startupFiles(result.metafile, main)
   const links = startup.map(file => '<link rel="modulepreload" href="' + url(file) + '">')
   const attrs = Object.entries(workers).map(([name, src]) => 'data-' + name + '="' + url(entry(src)) + '"')
+  const manifest = editorManifest(result.metafile, startup, entry, assets)
+  attrs.push('data-editors="' + JSON.stringify(manifest).replaceAll('"', '&quot;') + '"')
   const html = template
     .replace('@@CSP@@', "script-src 'self'; worker-src 'self'; img-src 'self' data:")
     .replace('<!--preload-->', () => links.join('\n  '))

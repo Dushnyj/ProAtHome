@@ -1,4 +1,3 @@
-import { prepareMap } from './scene-map.ts'
 import { viewport } from './scene-layout.ts'
 import { highlightBank, panelContent, sampleStates, trackFile } from './highlight-panel.ts'
 import { highlightProfile } from '../highlight/profile.ts'
@@ -8,7 +7,7 @@ import type { ThemeSettings } from '../theme/settings.ts'
 import type { ThemeFile } from '../theme/materials.ts'
 import { demoPreview } from '../cooldown/render.ts'
 import { demoTarget } from '../targets/index.ts'
-import { additional, drawScene, scenes, type ExtraScene, type Scene, type Hit, type SceneOptions } from './theme-scenes.ts'
+import { additional, drawScene, prepareScene, scenes, type ExtraScene, type Scene, type Hit, type SceneOptions } from './theme-scenes.ts'
 import { previewTextures, tile, type Side } from './theme-textures.ts'
 import { icon } from './art.ts'
 import { $, esc, notice, option, problem } from './dom.ts'
@@ -65,7 +64,7 @@ export function stageHtml(connected: boolean, single?: ThemeFile, samples: strin
   const direction = tr('Вертикально', 'Vertical')
   return `<section class="pane theme-stage">
     <div class="stage-head">
-      <h2>${tr('Предпросмотр', 'Preview')}</h2>
+      <h2 aria-live="polite" aria-atomic="true">${tr('Предпросмотр', 'Preview')}</h2>
       <div class="stage-panel" hidden>
         <label><input type="checkbox" aria-label="${direction}" data-stage="vertical"> <span>${direction}</span></label>
         <label><span class="row-count">${tr('Рядов', 'Rows')}</span> <select data-stage="rows" aria-label="${tr('Рядов', 'Rows')}">${[1, 2, 3, 4, 5].map(n => option(String(n), String(n), n === 5)).join('')}</select></label>
@@ -139,7 +138,9 @@ export function bindStage(root: HTMLElement, engine: Engine, item: Outfit, file?
     if (disposed) return
     const art = effectSheets(data,{...item,triggers:choices})
     const focus = choices.at(-1)?.id ?? icons.find(s=>art.index.has(s.id))?.id
-    const model = art.render(focus)
+    const {ready,paint:model} = art.render(focus)
+    if (ready) await ready
+    if (disposed) return
     const result = model('result')
     if (result.rows.some(row=>row.length)) {
       stateEffects = {stock:model('stock').strips,live:model('live').strips,result:result.strips}
@@ -151,7 +152,8 @@ export function bindStage(root: HTMLElement, engine: Engine, item: Outfit, file?
     hidden, offsets, front: '', actions, scrolls }
   let scene: Scene = initial, side: Side | 'split' = 'result', hold = false, percent = 50
   let background: HTMLImageElement | undefined
-  let loaded = false, mapPending = false
+  let loaded = false, switching = false, sceneRequest = 0
+  let progress: number | undefined
   let pendingSize: ReturnType<typeof viewport> | undefined
   let hits: Hit[] = [], raf = 0, disposed = false
   let down: { hit: Hit; x: number; y: number } | undefined
@@ -202,7 +204,7 @@ export function bindStage(root: HTMLElement, engine: Engine, item: Outfit, file?
   }
   function paint() {
     raf = 0
-    if (disposed || !loaded || (scene === 'world' && mapPending)) return
+    if (disposed || !loaded || switching) return
     // Resizing clears the backing store. Always resize and paint together.
     if (pendingSize) {
       if (canvas.width !== pendingSize.width) canvas.width = pendingSize.width
@@ -420,21 +422,51 @@ export function bindStage(root: HTMLElement, engine: Engine, item: Outfit, file?
     button.onclick = () => select(button.dataset.side as typeof side)
   }
   const windowPicker = control<HTMLSelectElement>('window')
-  function showScene(next: Scene) {
-    scene = next
-    if (scene === 'world' && !mapPending) {
-      mapPending = true
-      void prepareMap().catch(e => { if (!disposed) notice(problem(e), true) }).finally(() => {
-        mapPending = false
-        if (scene === 'world') queue()
-      })
-    }
-    windowPicker.value = Object.hasOwn(additional, scene) ? scene : ''
+  const panel = $('.stage-panel', stage)
+  const heading = $('.stage-head h2', stage)
+  const title = heading.textContent
+  function selectScene(chosen: Scene) {
+    windowPicker.value = Object.hasOwn(additional, chosen) ? chosen : ''
     windowPicker.title = windowPicker.selectedOptions[0]!.textContent!
     windowPicker.classList.toggle('selected', !!windowPicker.value)
     for (const el of stage.querySelectorAll<HTMLElement>('[data-scene]'))
-      el.setAttribute('aria-pressed', String(el.dataset.scene === scene))
-    $('.stage-panel', stage).hidden = scene !== 'shortcuts'
+      el.setAttribute('aria-pressed', String(el.dataset.scene === chosen))
+  }
+  async function showScene(next: Scene) {
+    // Keep the last complete frame until both the renderer and its textures
+    // are available. A faster later selection always wins, even on failure.
+    const request = ++sceneRequest
+    selectScene(next)
+    playback(false)
+    switching = picture.inert = true
+    view.setAttribute('aria-busy', 'true')
+    stage.dataset.ready = 'false'
+    window.clearTimeout(progress)
+    progress = window.setTimeout(() => {
+      panel.hidden = true
+      heading.textContent = tr('Загрузка…', 'Loading…')
+    }, 160)
+    try {
+      await prepareScene(next)
+    } catch (error) {
+      if (disposed || request !== sceneRequest) return
+      selectScene(scene)
+      panel.hidden = scene !== 'shortcuts'
+      notice(tr('Не удалось открыть «', 'Could not open “') + sceneName(next) +
+        tr('». Повторите выбор или обновите страницу. ', '”. Try again or reload the page. ') + problem(error), true)
+      queue()
+      return
+    } finally {
+      if (!disposed && request === sceneRequest) {
+        switching = picture.inert = false
+        view.setAttribute('aria-busy', 'false')
+        window.clearTimeout(progress)
+        heading.textContent = title
+      }
+    }
+    if (disposed || request !== sceneRequest) return
+    scene = next
+    panel.hidden = scene !== 'shortcuts'
     reset()
   }
   for (const b of stage.querySelectorAll<HTMLButtonElement>('[data-scene]')) b.onclick = () =>
@@ -504,6 +536,7 @@ export function bindStage(root: HTMLElement, engine: Engine, item: Outfit, file?
     },
     dispose() {
       disposed = true
+      window.clearTimeout(progress)
       lights?.dispose()
       window.clearInterval(timer)
       resize.disconnect()

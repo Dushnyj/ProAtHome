@@ -4,7 +4,8 @@ import type { IconCard, IconCatalogue } from './icon-catalogue.ts'
 import { cardKey, replacements, side, source, type Field } from './icon-choices.ts'
 import { editBatchArtwork } from './icon-designer.ts'
 import { title } from './icon-labels.ts'
-import { thumbnails } from './icon-source.ts'
+import { thumbnails } from './icon-thumbnails.ts'
+import { artLength, hydrateArt } from './skill-art.ts'
 import { icon } from './art.ts'
 import { $, esc, notice, problem } from './dom.ts'
 import { tr } from './i18n.ts'
@@ -59,7 +60,17 @@ export function batchSelection(host:HTMLElement,data:IconCatalogue,ctx:Context) 
   function eligible(c:IconCard,f:Field,r:BatchRange) {
     return c.ranks.some(row => batchIncludes(row,f,r))
   }
+  let revision = 0
+  const label = edit.innerHTML
+  function finishLoading() {
+    if (!edit.hasAttribute('aria-busy')) return
+    edit.removeAttribute('aria-busy')
+    edit.disabled = false
+    edit.innerHTML = label
+  }
   function render() {
+    revision++
+    finishLoading()
     counts()
     const cards = [...selected]
     const talents = cards.length > 0 && cards.every(c => c.card !== null)
@@ -70,7 +81,7 @@ export function batchSelection(host:HTMLElement,data:IconCatalogue,ctx:Context) 
     const saved = replacements(ctx.settings())
     const mismatch = cards.find(c => !eligible(c,field,range))
     const missing = mismatch ?? cards.find(c => c.ranks.some(row => batchIncludes(row,field,range) &&
-      !saved.get(c,row,field) && data.art[source(row,field)!]?.length !== side(c)**2*4))
+      !saved.get(c,row,field) && artLength(data,source(row,field)!) !== side(c)**2*4))
     edit.disabled = !cards.length || !!missing
     issue.hidden = !missing
     if (missing) {
@@ -82,7 +93,7 @@ export function batchSelection(host:HTMLElement,data:IconCatalogue,ctx:Context) 
     thumbs.clear()
     list.innerHTML = cards.map(c => {
       const label = title(c)
-      return `<div><img width="${side(c)}" alt=""><span>${esc(label)}<small>ID ${c.id}${c.card !== null ? tr(' · Талант',' · Talent') : ''}</small></span>
+      return `<div><img width="${side(c)}" height="${side(c)}" alt=""><span>${esc(label)}<small>ID ${c.id}${c.card !== null ? tr(' · Талант',' · Talent') : ''}</small></span>
         <button class="bare" data-remove-card="${cardKey(c)}" aria-label="${tr('Убрать ','Remove ')}${esc(label)} · ID ${c.id}">${icon('close')}</button></div>`
     }).join('') || `<p>${tr('Отметьте иконки в каталоге. При смене фильтра выбор сохранится.',
       'Select icons in the catalogue. Changing filters keeps your selection.')}</p>`
@@ -120,10 +131,27 @@ export function batchSelection(host:HTMLElement,data:IconCatalogue,ctx:Context) 
     const target = remaining[index] ?? remaining[index-1] ?? $('[data-batch-toggle]',host)
     target.focus()
   }
-  edit.onclick = () => {
+  edit.onclick = async () => {
     const initial = ctx.settings()
+    const job = revision
+    const cards = [...selected]
     try {
-      const groups = batchGroups(data,initial,[...selected],field,range)
+      if (data.pendingArt?.size) {
+        const saved = replacements(initial)
+        const keys = new Set<number>()
+        for (const card of cards) for (const row of card.ranks) {
+          if (batchIncludes(row,field,range) && !saved.get(card,row,field)) keys.add(source(row,field)!)
+        }
+        const ready = hydrateArt(data,keys)
+        if (ready) {
+          edit.disabled = true
+          edit.setAttribute('aria-busy','true')
+          edit.textContent = tr('Загрузка иконок…','Loading icons…')
+          await ready
+          if (job!==revision || !panel.isConnected || panel.hidden || initial!==ctx.settings()) return
+        }
+      }
+      const groups = batchGroups(data,initial,cards,field,range)
       if (!groups.length) return
       editBatchArtwork(host,{
         groups,
@@ -135,7 +163,11 @@ export function batchSelection(host:HTMLElement,data:IconCatalogue,ctx:Context) 
           ctx.save(commitBatch(initial,changes,approved))
         },
       })
-    } catch (e) { notice(problem(e),true) }
+    } catch (e) {
+      if (job===revision && panel.isConnected) notice(problem(e),true)
+    } finally {
+      if (job===revision) finishLoading()
+    }
   }
   return {
     has:(card:IconCard) => selected.has(card),
@@ -165,6 +197,6 @@ export function batchSelection(host:HTMLElement,data:IconCatalogue,ctx:Context) 
         range = ranks.value = 'all'
       } else render()
     },
-    dispose:() => thumbs.clear(),
+    dispose() { revision++; thumbs.clear() },
   }
 }

@@ -2,6 +2,7 @@ import { resize } from 'utx-engine/transfer'
 import type { Snapshot } from '../sets/index.ts'
 import type { IconCatalogue } from './icon-catalogue.ts'
 import { replacements } from './icon-choices.ts'
+import { hydrateArt } from './skill-art.ts'
 import { pixels, toImage } from './icon-source.ts'
 import { demoFrames, hudEffects, type HudSkill } from './trigger-hud-model.ts'
 import type { Side } from './theme-textures.ts'
@@ -54,7 +55,9 @@ export function effectSheets(data:IconCatalogue, item:Snapshot) {
   function render(focus?:number,level?:number,frame=0,columns=12) {
     const sample = hudEffects(data.triggers,item.triggers,{focus,level,frame:frame%demoFrames,columns,context,
       edited:(card,rank)=>!!changes?.get(card,rank,'icon')})
-    return (side:Side) => ({ rows:sample[side], strips:sheets(sample[side],side) })
+    const ready = hydrateArt(data,sample.stock.flatMap(row=>row.flatMap(({rank})=>[rank.icon,rank.installedIcon ?? rank.icon])))
+    const paint = (side:Side) => ({ rows:sample[side], strips:sheets(sample[side],side) })
+    return {ready,paint}
   }
   return { render,index }
 }

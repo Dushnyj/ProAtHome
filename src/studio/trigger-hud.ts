@@ -66,6 +66,7 @@ export function bindTriggerHud(host:HTMLElement,client:Client,data:IconCatalogue
   const listen = {signal:events.signal}
   const pressed = (b:HTMLButtonElement,v:boolean) => b.setAttribute('aria-pressed',String(v))
 
+  let revision = 0
   function draw() {
     raf = 0
     if (disposed || !view.clientWidth) return
@@ -73,6 +74,21 @@ export function bindTriggerHud(host:HTMLElement,client:Client,data:IconCatalogue
     pressed(before,side!=='result')
     pressed(result,side==='result')
     const width = Math.max(effectOrigin+5*26,Math.floor(view.getBoundingClientRect().width))
+    const columns = Math.max(5,Math.min(12,Math.floor((width-effectOrigin-6)/26)))
+    const model = art.render(focus,level,frame,columns)
+    const job = ++revision
+    if (model.ready) {
+      canvas.dataset.ready = 'false'
+      caption.textContent = tr('Загрузка иконок…','Loading icons…')
+      void model.ready.then(()=>{
+        if (job===revision) queue()
+      }).catch(e=>{
+        if (job!==revision || disposed) return
+        caption.textContent = tr('Иконки не загружены','Icons unavailable')
+        notice(problem(e),true)
+      })
+      return
+    }
     if (canvas.width!==width) canvas.width=width
     canvas.style.width = width*zoom+'px'
     const {height} = canvas
@@ -84,9 +100,8 @@ export function bindTriggerHud(host:HTMLElement,client:Client,data:IconCatalogue
       ctx.fillStyle = '#363747'
       ctx.fillRect(0,0,width,height)
     }
-    const columns = Math.max(5,Math.min(12,Math.floor((width-effectOrigin-6)/26)))
     const x = Math.floor((width - effectOrigin - 26*columns)/2), y = 9
-    const {rows,strips} = art.render(focus,level,frame,columns)(side)
+    const {rows,strips} = model.paint(side)
     const painter = new ScenePainter(ctx,sources[side],{
       effects:strips, x:-1,y:-1,pressed:false,vertical:false,rows:5,rotation:0,zoom:1,
       hidden:new Set(),offsets:new Map(),front:'',

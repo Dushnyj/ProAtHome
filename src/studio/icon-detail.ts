@@ -8,6 +8,7 @@ import type { IconCard, IconCatalogue, IconRank } from './icon-catalogue.ts'
 import { castNames, categoryNames, jobName, jobs, title } from './icon-labels.ts'
 import { installed, replaceChoice, scope, side, source, type Artwork, type Field } from './icon-choices.ts'
 import { fit, paint, pixels, toImage, toText } from './icon-source.ts'
+import { hydrateArt } from './skill-art.ts'
 import { icon } from './art.ts'
 import { $, esc, notice, option, problem } from './dom.ts'
 import { tr } from './i18n.ts'
@@ -104,6 +105,19 @@ export function detailView(el:HTMLElement, ctx:DetailContext) {
     const c = card
     if (!c) {
       el.innerHTML = `<p class="si-empty">${tr('Выберите умение или талант','Select a skill or talent')}</p>`
+      return
+    }
+    const ready = hydrateArt(ctx.data,activeRows(c).flatMap(r=>[source(r,field)!,installed(r,field)!]))
+    if (ready) {
+      const job = ++serial
+      el.innerHTML = `<p class="si-empty" role="status">${tr('Загрузка иконок…','Loading icons…')}</p>`
+      void ready.then(()=>{
+        if (job===serial && el.isConnected) render()
+      }).catch(e=>{
+        if (job!==serial || !el.isConnected) return
+        el.innerHTML = `<p class="si-empty"><button data-do="retry">${tr('Загрузить ещё раз','Retry')}</button></p>`
+        notice(problem(e),true)
+      })
       return
     }
     const {ranks,owners,shared} = target(c)
@@ -248,7 +262,7 @@ export function detailView(el:HTMLElement, ctx:DetailContext) {
     e.preventDefault()
     el.classList.remove('si-drag')
     const file = e.dataTransfer?.files[0]
-    if (card && selected.size && file) void upload(file)
+    if (card && selected.size && file && el.querySelector('[data-upload]')) void upload(file)
   }
   el.onchange = e => {
     const input = e.target as HTMLInputElement
@@ -276,6 +290,7 @@ export function detailView(el:HTMLElement, ctx:DetailContext) {
     const rows = activeRows(c)
     const cmd = btn.dataset.do
     try {
+      if (cmd === 'retry') return render()
       if (cmd === 'main' || cmd === 'panel') return setCard(c,cmd === 'main' ? 'icon' : 'icon_panel')
       if (cmd === 'upload') return $<HTMLInputElement>('[data-upload]',el).click()
       if (cmd === 'edit' || cmd === 'choose') {

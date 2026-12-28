@@ -142,6 +142,8 @@ export class Resource {
       const [{ forFile, matchLevels, previewMaterial }, { stockPixels }] = await Promise.all([
         import('../theme/index.ts'), import('../theme/materials.ts'),
       ])
+      const { ensureThemePacks } = await import('../theme/references.ts')
+      await ensureThemePacks(this.mod)
       const skin = this.engine.skins.get(this.mod)
       const current = skin?.current
       this.outdatedPreview = forFile(this.mod).some(m => {

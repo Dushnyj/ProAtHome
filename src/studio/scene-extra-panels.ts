@@ -1,6 +1,6 @@
 import { gold, white, type ScenePainter as Painter } from './scene-draw.ts'
 import { rail, shortcut, shortcutButton } from './scene-game.ts'
-import { state } from './scene-windows.ts'
+import { state } from './scene-controls.ts'
 import { tr } from './i18n.ts'
 
 export const extraLayout = {

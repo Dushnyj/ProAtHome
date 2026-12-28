@@ -7,7 +7,7 @@ import { replacements } from './icon-choices.ts'
 import { jobName, castNames, title } from './icon-labels.ts'
 import { bindClassFilters, classTreeButton, coverageHint } from './icon-tree.ts'
 import { inBranch } from './icon-branches.ts'
-import { thumbnails } from './icon-source.ts'
+import { thumbnails } from './icon-thumbnails.ts'
 import { bindSkillCatalogue, skillSearch } from './skill-catalogue.ts'
 import { bindTriggerHud } from './trigger-hud.ts'
 import { triggerDetail } from './trigger-detail.ts'
@@ -84,7 +84,7 @@ function catalogue(host:HTMLElement,data:IconCatalogue,item:Outfit,save:Save,cli
   const buffs = data.triggers.filter(c=>c.category==='buff')
   const labels = new Map<string,number>()
   for (const c of data.triggers) labels.set(title(c),(labels.get(title(c)) ?? 0)+1)
-  const thumbs = thumbnails(data)
+  const thumbs = thumbnails(data,$('.si-status',host))
   const filter = initialFilter()
   const native = data.triggers.filter(c=>c.category==='native')
   const tree = bindClassFilters(host,keys=>{filter.jobs=keys;refresh(true)},()=>{

@@ -1,7 +1,7 @@
 import samples from '../../assets/theme/board/samples.json' with { type: 'json' }
 import { locale, tr } from './i18n.ts'
 import { artwork, gold, white, type ScenePainter as Painter } from './scene-draw.ts'
-import { sliderThumb, state } from './scene-windows.ts'
+import { sliderThumb, state } from './scene-controls.ts'
 
 // BoardWnd.HtmlViewer @158261: (4,57), 776×515, relative to the
 // (8,10) client. Calibrated to the stock Scryde board with origin (5,-3)

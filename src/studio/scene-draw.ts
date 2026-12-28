@@ -1,7 +1,6 @@
 import { origin } from './scene-layout.ts'
 import { unzlibSync } from 'fflate'
 import gameDetails from '../../assets/theme/game-details.json' with { type: 'json' }
-import sprites from '../../assets/theme/window-samples.json' with { type: 'json' }
 import sceneContent from '../../assets/theme/scene-content.json' with { type: 'json' }
 import baseSamples from '../../assets/theme/samples.json' with { type: 'json' }
 import hud from '../../assets/bars/preview.json' with { type: 'json' }
@@ -88,10 +87,6 @@ export function artwork(key: string, src: { width: number; height: number; pixel
 export function icon(name: Icon) {
   const src = sampleData[name]
   return sample(name, src.width, src.height, () => raw(src.pixels))
-}
-export function sprite(name: keyof typeof sprites) {
-  const src = sprites[name]
-  return sample('window:' + name, src.width, src.height, () => raw(src.pixels))
 }
 export function emblem(name: keyof typeof hud, width: number, height: number) {
   return sample(name, width, height, () => raw(hud[name]))

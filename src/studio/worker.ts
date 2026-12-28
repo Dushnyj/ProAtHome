@@ -48,8 +48,13 @@ async function markerView(bytes: Uint8Array) {
 let markerBase: Awaited<ReturnType<typeof markerView>> | undefined
 let markerCurrent: Uint8Array | undefined
 async function openPackage(file: ThemeFile, bytes: Uint8Array): Promise<Opened> {
-  if (file === 'olympiad') return (await import('../theme/olympiad.ts')).openOlympiad(bytes)
-  return (await import('../theme/package.ts')).openShared(file, bytes)
+  const ready = import('../theme/references.ts').then(ref => ref.ensureThemePacks(file))
+  if (file === 'olympiad') {
+    const [module] = await Promise.all([import('../theme/olympiad.ts'), ready])
+    return module.openOlympiad(bytes)
+  }
+  const [module] = await Promise.all([import('../theme/package.ts'), ready])
+  return module.openShared(file, bytes)
 }
 const barView = (source: Opened | undefined) => source?.fill && 'container' in source.pkg ?
   { fill: source.fill, skin: readBarSkin(source.pkg) } : undefined
@@ -106,15 +111,18 @@ async function run(msg: Exclude<Request, { kind: 'paint' }>) {
     markerCurrent = current?.native ?? markerBase?.native
     reply({ kind: 'marker', seq, standard: markerBase?.standard ?? true, base: markerBase?.pixels, installed: current?.pixels })
   } else if (msg.kind === 'preview-marker') {
-    const { demoMarker } = await import('../marker/index.ts')
+    const { demoMarker, prepareMarker } = await import('../marker/index.ts')
+    await prepareMarker(msg.settings)
     // Transferring a cached image would detach the renderer's own buffer.
     const bytes = demoMarker(msg.settings).slice()
     reply({ kind: 'marker-image', seq, bytes }, bytes)
   } else if (msg.kind === 'match-marker') {
-    const { matchesMarker } = await import('../marker/index.ts')
+    const { matchesMarker, prepareMarker } = await import('../marker/index.ts')
+    if (markerCurrent) await prepareMarker(msg.settings)
     reply({ kind: 'marker-match', seq, matches: !!markerCurrent && matchesMarker(markerCurrent, msg.settings) })
   } else if (msg.kind === 'build-marker') {
-    const { openMarker } = await import('../marker/index.ts')
+    const { openMarker, prepareMarker } = await import('../marker/index.ts')
+    await prepareMarker(msg.settings)
     const bytes = openMarker(msg.bytes).build(msg.settings)
     reply({ kind: 'built', seq, bytes }, bytes)
   } else if (msg.kind === 'preview-highlights') {

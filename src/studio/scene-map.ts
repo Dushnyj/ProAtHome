@@ -1,7 +1,7 @@
 import atlas from '../../assets/theme/world.json' with { type: 'json' }
 import { gold, grey, white, type ScenePainter as Painter } from './scene-draw.ts'
 import { tr } from './i18n.ts'
-import { state, tabLine } from './scene-windows.ts'
+import { state, tabLine } from './scene-controls.ts'
 
 // Client rectangles and XDAT offsets. The small map's MinimapBox starts at
 // (-8,28) in client coordinates. Its child Minimap starts at (14,30).
@@ -20,7 +20,10 @@ export function prepareMap() {
     image.src = src
     await image.decode()
     return image
-  })).then(images => { terrain = images })
+  })).then(images => { terrain = images }).catch(error => {
+    loading = undefined
+    throw error
+  })
 }
 
 const lands = () => [tr('Грация', 'Gracia'), tr('Аден', 'Aden')]

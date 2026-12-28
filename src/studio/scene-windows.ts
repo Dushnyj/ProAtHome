@@ -1,10 +1,12 @@
 import { tr } from './i18n.ts'
-import { artwork, gold, grey, icon, sprite, type ScenePainter, white } from './scene-draw.ts'
+import { artwork, gold, grey, icon, type ScenePainter, white } from './scene-draw.ts'
+import { sprite } from './scene-sprites.ts'
+import { grid, scroll, state, tabLine } from './scene-controls.ts'
 import { gaugeText } from './scene-game.ts'
 import wardrobe from '../../assets/theme/wardrobe/samples.json' with { type: 'json' }
 import {
-  actions, bag, chat, type frames, gear, gridPanels, jewels, origin, outer, slotStep,
-  scrollThumb, skillColumns, skillGroups, skillHeight, skillStart, skillView, systemChat,
+  actions, bag, type frames, gear, jewels, origin, outer, slotStep,
+  scrollThumb, skillColumns, skillGroups, skillHeight, skillStart, skillView,
 } from './window-geometry.ts'
 
 type Sheet = Parameters<typeof sprite>[0]
@@ -23,53 +25,11 @@ function stamp(p: Painter, sheet: Sheet, x: number, y: number, i = 0, width?: nu
   const src = sprite(sheet), w = width ?? src.width
   p.ctx.drawImage(src, w * i, 0, w, src.height, x, y, w, height ?? src.height)
 }
-export function state(p: Painter, x: number, y: number, w: number, h: number, action?: string) {
-  return p.hit('action', x, y, w, h, action) ? p.options.pressed ? 2 : 1 : 0
-}
 function animation(p: Painter, name: string, count: number) {
   const index = (p.options.frame ?? 0) % count + 1
   return name + '_anim' + String(index).padStart(2, '0')
 }
 
-export function scroll(p: Painter, x: number, y: number, h: number, thumb = 0, position: number | boolean = false) {
-  // The client's arrows match patch.ShortcutWnd, not CH3's square
-  // ScrollBarUpBtn/DownBtn. The thumb itself is CH3 SliderBarTop/Center/Bottom.
-  for (const dir of ['Up', 'Down']) {
-    const top = dir === 'Up' ? y : y + h - 15
-    const suffix = ['', '_over', '_down'][state(p, x, top, 15, 15)]
-    p.cut('ShortcutWnd.' + dir + suffix, x, top, 15, 15, 'vitality')
-  }
-  if (thumb) sliderThumb(p, x, y + 15 + Math.round((h - 30 - thumb) * Number(position)), thumb)
-}
-
-export function sliderThumb(p: Painter, x: number, top: number, thumb: number) {
-  const s = state(p, x, top, 15, thumb)
-  const thumbPart = (name: string) => {
-    const path = 'SCROLLBAR.SliderBar' + name
-    return s === 1 ? 'SCROLLBAR.sliderbar' + name.toLowerCase() + '_over' : path + (s === 2 ? 'On' : '')
-  }
-  p.cut(thumbPart('Top'), x, top, 15, 8, 'chat')
-  if (thumb > 16) {
-    const center = p.get(thumbPart('Center'), 'chat')!
-    p.ctx.drawImage(center, 0, 0, 15, 8, x, top + 8, 15, thumb - 16)
-  }
-  p.cut(thumbPart('Bottom'), x, top + thumb - 8, 15, 8, 'chat')
-}
-
-// The line sits at scanline 22 of a 4×32 texture. horizontal-only scaling
-// is essential here: scaling to the widget height moves it into the log.
-export function tabLine(p: Painter, x: number, y: number, w: number) {
-  const img = p.get('tab.Tab_DF_Bg_line')
-  if (img) p.ctx.drawImage(img, 0, 0, 4, 23, x, y, w, 23)
-}
-
-export function grid(p: Painter, x: number, y: number, columns: number, rows: number) {
-  // L2UI_CT1.ItemWindow_DF_SlotBox_2x2: 252 usable px then the next
-  // Texture starts again at U=0. Scaling the whole sheet distorts the grid.
-  for (const { offset, width } of gridPanels(columns)) {
-    p.cut('ItemWindow.ItemWindow_DF_Slotbox_2x2', x + offset, y, width, rows * slotStep)
-  }
-}
 function item(p: Painter, sheet: 'actions' | 'bag' | 'gear' | 'skills' | 'passives',
     index: number, x: number, y: number, framed = false) {
   const image = sheet === 'actions' ? sprite(sheet) : artwork('wardrobe:' + sheet, wardrobe[sheet])
@@ -303,100 +263,6 @@ export function windows(p: Painter) {
   actionWindow(p, 32, 5)
   skills(p, 370, 12)
   menu(p, 668, 79)
-}
-
-// ChatWnd and SystemMsgWnd share only the head and the repeatable 15px
-// strip. SystemMsgBottomTex comes from patch, not CH3's namesake.
-function logPanel(p: Painter, height: number) {
-  const path = 'ChatWnd.chatting_'
-  const { width, inset } = chat
-  p.cut(path + 'back2', 0, 0, width, inset, 'chat')
-  const body = p.get(path + 'back3', 'chat')!
-  p.ctx.drawImage(body, 0, 0, width, 15, 0, inset, width, height - 2 * inset)
-  const over = p.hit('resize', -1, -4, 25, 12, 'size')
-  p.cut(path + 'sizecontrol' + (over ? '_over' : ''), -1, -4, 32, 16, 'chat')
-}
-
-// The upper grip protrudes from both chat panels. Keep the four-pixel
-// ledge interactive even though it is outside the scrolling log.
-const grip = [{ x: -1, y: -4, w: 25, h: 4 }]
-function systemMessages(p: Painter, x: number, y: number) {
-  const { width, gap } = systemChat
-  const height = systemChat.height - (p.options.offsets.get('system-chat:size')?.y ?? 0)
-  p.layer('system-chat', x, y - gap - height, width, height, () => {
-    const locked = p.count('lock') % 2 === 0
-    if (!locked) p.hit('move', 0, 0, width, height)
-    logPanel(p, height)
-    p.cut('ChatWnd.chatting_system', 0, height - chat.inset, width, chat.inset, 'vitality')
-    // At the minimum size the two 8px caps overlap by one scanline.
-    scroll(p, 5, 9, height - 32, 15, true)
-    const s = state(p, 5, height - 19, 15, 15, 'lock')
-    const key = locked ? 'Lock' : s ? 'Unlock' : 'UnLock'
-    p.cut('ShortcutWnd.' + key + ['', '_over', '_down'][s], 5, height - 19, 15, 15, 'vitality')
-    if (p.options.emptySystemLog) return
-    const lines = [
-      ...[27, 24, 8].flatMap(arena => [
-        [grey, tr('Grand Olympiad Manager: На Арене ', 'Grand Olympiad Manager: Arena ') + arena +
-          tr(' скоро начнутся', ' will soon host')] as const,
-        [grey, tr(' одиночные поединки между игроками любых классов.', ' singles matches for all classes.')] as const,
-      ]),
-      [gold, tr('Теперь агрессивные монстры могут напасть на Вас.', 'Aggressive monsters can now attack you.')],
-    ] as const
-    p.ctx.letterSpacing = '0.3px'
-    for (const [i, [color, text]] of lines.entries()) {
-      const base = height - 16 - (lines.length - 1 - i) * 15
-      if (base >= 14) p.label(text, 24, base, color)
-    }
-  }, grip)
-}
-
-export function messages(p: Painter, x: number, y: number) {
-  const offset = p.options.offsets.get('chat:size')?.y ?? 0
-  const height = chat.height - offset
-  y += offset
-  systemMessages(p, x, y)
-  // ChatWnd @224171: the tabs sit below the log.
-  const path = 'ChatWnd.chatting_'
-  const { width, inset, foot } = chat
-  p.layer('chat', x, y, width, height, () => {
-    p.hit('move', 0, 0, width, height)
-    logPanel(p, height - foot)
-    p.cut(path + 'back4', 0, height - foot - inset, width, inset, 'chat')
-    p.cut(path + 'back1', 0, height - foot, width, foot, 'chat')
-    for (const [i, offset] of [49, 25, 6].entries()) {
-      const y = height - offset - 15
-      const s = state(p, 5, y, 15, 15)
-      if (i === 2) p.cut('Msn.chatting_msn4' + ['', '_over', '_down'][s], 5, y, 15, 15, 'chat')
-      else p.cut(path + (i ? 'fontsize' : 'option') + ['1', '1_over', '2'][s], 5, y, 15, 15, 'vitality')
-    }
-    p.cut(path + 'imeen', 24, height - 21, 15, 15, 'vitality')
-    const labels = [tr('Все', 'All'), tr('+Торг', '+Trade'), tr('#Пати', '#Party'), tr('@Клан', '@Clan'), tr('*Поиск', '*Search')]
-    const tab = p.chosen('channel', labels.length)
-    for (const [i, label] of labels.entries()) {
-      const x = 22 + 64 * i
-      const hover = p.hit('action', x, height - foot, 64, 23, 'channel' + i)
-      p.cut(path + (i === tab ? 'tab1' : hover ? 'tab2_over' : 'tab2'), x, height - foot, 64, 23, 'chat')
-      p.label(label, x + 32, height - foot + 15, white, 'center')
-    }
-    scroll(p, 5, 9, height - 77, 16, true)
-    const lines = [
-      [0, white, 'MoonCat: ' + tr('Идём в Гиран?', 'Heading to Giran?')],
-      [1, '#f2b1ff', 'Astra: ' + tr('Куплю кристаллы S', 'Buying S crystals')],
-      [2, '#91dcff', 'Noctis: ' + tr('Уже в городе.', 'In town already.')],
-      [3, '#93ec81', 'Selene: ' + tr('Жду у ворот.', 'Waiting by the gates.')],
-      [4, '#38deda', 'MoonCat: ' + tr('Собираю группу!', 'Forming a party!')],
-      [2, '#38deda', 'Selene: ' + tr('Нужен целитель', 'Looking for a healer')],
-      [1, '#f2b1ff', 'Astra: ' + tr('Продам рецепт', 'Selling a recipe')],
-      [3, '#93ec81', 'Noctis: ' + tr('Встречаемся у ворот', 'Meet at the gate')],
-    ] as const
-    p.ctx.letterSpacing = '0.3px'
-    let row = height - foot - 14
-    for (const [channel, color, line] of lines) if (tab === 0 || tab === channel) {
-      if (row < 14) break
-      p.label(line, 24, row, color)
-      row -= 15
-    }
-  }, grip)
 }
 
 function quest(p: Painter, x: number, y: number) {

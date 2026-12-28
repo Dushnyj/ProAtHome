@@ -2,7 +2,7 @@ import { unzlibSync } from 'fflate'
 import effects from '../../assets/theme/option-skills.json' with { type: 'json' }
 import { tr } from './i18n.ts'
 import { cyan, emblem, gold, grey, white, type Icon, type ScenePainter as Painter } from './scene-draw.ts'
-import { scroll, state, tabLine } from './scene-windows.ts'
+import { scroll, state, tabLine } from './scene-controls.ts'
 import { origin } from './window-geometry.ts'
 
 const { x: L, y: T } = origin

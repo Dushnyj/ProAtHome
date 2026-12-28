@@ -55,10 +55,12 @@ export interface TriggerCard extends IconCard {
   linkNames?: Record<number,string>
   sourceClasses?: string[]
 }
+export type ArtLocation = readonly [sheet:number, offset:number, length:number]
 export interface IconCatalogue {
   cards: IconCard[]
   triggers: TriggerCard[]
   art: Uint8Array[]
+  pendingArt?: Map<number,ArtLocation>
 }
 
 type Baseline = (kind:'dat'|'talents', live:Uint8Array) => Promise<Uint8Array>

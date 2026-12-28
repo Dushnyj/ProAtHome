@@ -8,8 +8,10 @@ import { batchSelection } from './icon-selection.ts'
 import { castNames, categoryNames, normalized, title } from './icon-labels.ts'
 import { bindClassTree, classTreeButton, coverageHint } from './icon-tree.ts'
 import { inBranch } from './icon-branches.ts'
-import { pixels, thumbnails } from './icon-source.ts'
-import { $, button, esc, option } from './dom.ts'
+import { pixels } from './icon-source.ts'
+import { thumbnails } from './icon-thumbnails.ts'
+import { artLength, hydrateArt } from './skill-art.ts'
+import { $, button, esc, notice, option, problem } from './dom.ts'
 import { icon } from './art.ts'
 import { tr } from './i18n.ts'
 
@@ -60,7 +62,7 @@ function catalogue(host:HTMLElement, data:IconCatalogue, item:Outfit, save:Save,
   const category = $<HTMLSelectElement>('[data-type]',host)
   const cast = $<HTMLSelectElement>('[data-cast]',host)
   const input = $<HTMLInputElement>('[data-find=skill]',host)
-  const thumbs = thumbnails(data)
+  const thumbs = thumbnails(data,$('.si-status',host))
   const cards = new Map(data.cards.map(c => [cardKey(c),c]))
   const index = new Map(data.cards.map(c => [c,normalized(c.nameRu + ' ' + c.nameEn)]))
   let filter = initial()
@@ -120,8 +122,19 @@ function catalogue(host:HTMLElement, data:IconCatalogue, item:Outfit, save:Save,
     grid.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
   }
 
+  let pickRevision = 0
   function finishPick(key?:number) {
     if (!previous) return
+    const job = ++pickRevision
+    if (key!==undefined) {
+      const ready = hydrateArt(data,[key])
+      if (ready) {
+        void ready.then(()=>{
+          if (job===pickRevision && grid.isConnected) finishPick(key)
+        }).catch(e=>{ if (job===pickRevision && grid.isConnected) notice(problem(e),true) })
+        return
+      }
+    }
     const {filter:old,scroll} = previous
     previous = undefined
     filter = old
@@ -132,6 +145,7 @@ function catalogue(host:HTMLElement, data:IconCatalogue, item:Outfit, save:Save,
   }
 
   function refresh(scroll = 0) {
+    pickRevision++
     const {tab,job,type,query} = filter
     multi.hidden = !!previous
     picker.hidden = !previous
@@ -176,7 +190,7 @@ function catalogue(host:HTMLElement, data:IconCatalogue, item:Outfit, save:Save,
       if (!previous) return [{c,key:installed(c.ranks[0]!,'icon')!}]
       const keys = new Set(c.ranks.flatMap(r => [r.icon,r.panel,r.installedIcon,r.installedPanel]
         .filter((n):n is number => n != null)))
-      return [...keys].filter(k => data.art[k]?.length).map(key => ({c,key}))
+      return [...keys].filter(k => artLength(data,k)).map(key => ({c,key}))
     })
     thumbs.clear()
     // Variants such as Major Group Heal have the same visible name and art
@@ -195,7 +209,7 @@ function catalogue(host:HTMLElement, data:IconCatalogue, item:Outfit, save:Save,
       const pressed = batch.active ? batch.has(c) : !previous && c === selected
       return `<button data-entry="${cardKey(c)}" data-image="${key}" title="${name} · ${id}"${duplicate ? ' data-duplicate' : ''}
         tabindex="${(previous || batch.active ? !i : c === selected) ? 0 : -1}" aria-pressed="${pressed}">
-        <span class="si-tile"><img width="${side(c)}" alt="">${changed ? `<i>${icon('check')}</i>` : ''}</span>
+        <span class="si-tile"><img width="${side(c)}" height="${side(c)}" alt="">${changed ? `<i>${icon('check')}</i>` : ''}</span>
         <span class="si-caption"><span>${name}</span><small>${id}</small></span></button>`
     }).join('') || `<p class="si-empty">${tab === 'edits' && !inSet.length ?
       tr('В наборе пока нет замен','No replacements in this set') : tr('Ничего не найдено','No results')}</p>`

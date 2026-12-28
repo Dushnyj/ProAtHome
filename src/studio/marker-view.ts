@@ -1,12 +1,11 @@
 import { unzlibSync } from 'fflate'
 import effects from '../../assets/marker/context.json' with { type: 'json' }
-import { markerSide, pixelBytes } from '../marker/profile.ts'
+import { markerDraftSide as small, markerSide, pixelBytes } from '../marker/profile.ts'
 import { markerParts, type MarkerSettings } from '../marker/settings.ts'
 import { paintMarker } from '../marker/render.ts'
 
 type Sheet = HTMLCanvasElement
 export type MarkerLayers = Record<typeof markerParts[number], Sheet>
-const small = 128
 
 function layer(bytes: Uint8Array, side: number) {
   const tile = document.createElement('canvas')
